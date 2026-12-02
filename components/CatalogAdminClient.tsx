@@ -17,6 +17,7 @@ export default function CatalogAdminClient(){
  const [products,setProducts]=useState<Base[]>([]),[custom,setCustom]=useState<Custom[]>([]),[entries,setEntries]=useState<Record<string,Entry>>({}),[managed,setManaged]=useState<Managed[]>([]),[trashed,setTrashed]=useState<Trashed[]>([]);
  const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  const [confirm,setConfirm]=useState<{title:string;name:string;message:string;confirmLabel:string;onConfirm:()=>void}|null>(null);
+ useEffect(()=>{if(!notice)return;const timer=window.setTimeout(()=>setNotice(""),7000);return()=>window.clearTimeout(timer)},[notice]);
  useEffect(()=>{if(!confirm)return;const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape")setConfirm(null)};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey)},[confirm]);
  const [form,setForm]=useState({name:"",brand:"",categorySlug:"smartphones",image:"",badge:"",specs:""});
  const [variants,setVariants]=useState<DraftVariant[]>([emptyVariant()]);
@@ -91,7 +92,7 @@ export default function CatalogAdminClient(){
  return <main className={styles.page}><StoreHeader/><section className={styles.wrap}>
  <nav className={styles.nav}><a href="/admin/orders">Commandes</a><a href="/admin/analytics">Historique & analyses</a><a href="/admin/catalog" aria-current="page">Produits</a></nav>
  <div className={styles.heading}><span className={styles.kicker}>ADMIN PANEL · PRODUITS</span><h1>Gestion des produits</h1><p>Publiez des produits et gérez leurs options, leurs stocks et leurs promotions.</p></div>
- {notice&&<p className={styles.notice} role="status">{notice}</p>}
+ {notice&&<div className={styles.toast} role="status" aria-live="polite"><span>{notice}</span><button type="button" aria-label="Fermer" onClick={()=>setNotice("")}>×</button></div>}
  <section ref={formRef} className={styles.panel}><div className={styles.panelHead}><div><span className={styles.sectionTag}>{editingSlug?"MODIFICATION":"NOUVELLE FICHE"}</span><h2>{editingSlug?"Modifier le produit":"Ajouter un produit"}</h2><p>{editingSlug?"Changez les informations, les options ou les images, puis enregistrez. Les images retirées peuvent être restaurées avant l’enregistrement.":"Ajoutez une ligne par combinaison de stockage et de couleur."}</p></div>{editingSlug&&<button className={styles.secondaryButton} type="button" disabled={busy} onClick={cancelEdit}>Annuler la modification</button>}</div>
  <form onSubmit={save} className={styles.form}>
  <div className={styles.field}><label htmlFor="product-name">Nom du produit</label><input id="product-name" required minLength={2} maxLength={120} placeholder="Ex. Galaxy S26 Ultra" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></div>
@@ -127,8 +128,8 @@ export default function CatalogAdminClient(){
  <img src={t.image} alt="" width="72" height="72"/><div className={styles.productInfo}><strong>{t.brand} {t.name}</strong><span>Supprimé le {new Date(t.deletedAt).toLocaleDateString("fr-FR")}</span><small>Effacé définitivement dans {days} jour{days>1?"s":""}</small></div>
  <div className={styles.cardActions}><button className={styles.secondaryButton} type="button" disabled={busy} onClick={()=>void restoreTrashed(t.slug)}>Restaurer</button><button className={styles.deleteButton} type="button" disabled={busy} onClick={()=>purge(t.slug,t.brand+" "+t.name)}>Supprimer définitivement</button></div></article>})}</div>
  </section>}
- <section className={styles.listSection}><div className={styles.listHeading}><div><span className={styles.sectionTag}>RÉFÉRENCES DU SITE</span><h2>Produits déjà intégrés <small>{products.length}</small></h2><p>Modifiez les combinaisons, ajoutez des couleurs ou stockages, puis définissez prix, promotions et stock pour chaque option.</p></div></div>
- <div className={styles.builtInList}>{managed.map(p=>{const entry=entries[p.slug];if(!entry)return null;return <article key={p.slug} className={styles.builtInEditor}>
+ <section className={styles.listSection}><div className={styles.listHeading}><div><span className={styles.sectionTag}>RÉFÉRENCES DU SITE</span><h2>Produits déjà intégrés <small>{managed.filter(p=>p.enabled).length}</small></h2><p>Modifiez les combinaisons, ajoutez des couleurs ou stockages, puis définissez prix, promotions et stock pour chaque option.</p></div></div>
+ <div className={styles.builtInList}>{managed.filter(p=>p.enabled).map(p=>{const entry=entries[p.slug];if(!entry)return null;return <article key={p.slug} className={styles.builtInEditor}>
   <div className={styles.builtInTop}><div><strong>{p.brand} {p.name}</strong><span>{p.category} · {p.variants.length} options</span></div><label className={styles.toggle}>Visible sur le site<input type="checkbox" checked={entry.enabled} onChange={e=>setEntries({...entries,[p.slug]:{...entry,enabled:e.target.checked}})}/></label></div>
   <div className={styles.existingVariants}>{entry.variants.map((v,i)=><div key={i} className={styles.existingVariantRow}>
    <label>Stockage / version<input value={v.storage} onChange={e=>{const variants=entry.variants.map((x,j)=>j===i?{...x,storage:e.target.value}:x);setEntries({...entries,[p.slug]:{...entry,variants}})}}/></label>
@@ -141,6 +142,11 @@ export default function CatalogAdminClient(){
   <div className={styles.builtInActions}><button type="button" className={styles.secondaryButton} onClick={()=>setEntries({...entries,[p.slug]:{...entry,variants:[...entry.variants,{storage:"Nouvelle capacité "+(entry.variants.length+1),color:"Nouvelle couleur "+(entry.variants.length+1),priceMad:String(entry.priceMad),compareAtPriceMad:"",stock:"0"}]}})}>+ Ajouter stockage / couleur</button><button type="button" className={styles.primaryButton} disabled={busy} onClick={()=>void saveEntry(entry)}>Enregistrer les modifications</button><button type="button" className={styles.deleteButton} disabled={busy||!entry.enabled} onClick={()=>void removeBuiltIn(entry,p.brand+" "+p.name)}>{entry.enabled?"Supprimer du site":"Supprimé du site"}</button></div>
  </article>})}</div>
  </section>
+ {managed.some(p=>!p.enabled)&&<section className={styles.listSection}><div className={styles.listHeading}><div><span className={styles.sectionTag}>MASQUÉS</span><h2>Produits masqués <small>{managed.filter(p=>!p.enabled).length}</small></h2><p>Ces produits ne sont pas visibles par les clients. Réactivez-les à tout moment.</p></div></div>
+ <div className={styles.productList}>{managed.filter(p=>!p.enabled).map(p=>{const entry=entries[p.slug];return <article key={p.slug} className={styles.productCard+" "+styles.trashCard}>
+ <img src={p.image} alt="" width="72" height="72"/><div className={styles.productInfo}><strong>{p.brand} {p.name}</strong><span>{p.category} · {p.variants.length} options</span><small>Masqué sur le site</small></div>
+ <div className={styles.cardActions}><button className={styles.secondaryButton} type="button" disabled={busy||!entry} onClick={()=>entry&&void saveEntry({...entry,enabled:true},"Produit de nouveau visible sur le site.")}>Réactiver</button></div></article>})}</div>
+ </section>}
  {confirm&&<div className={styles.dialogBackdrop} onClick={()=>setConfirm(null)}><div className={styles.dialog} role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc" onClick={e=>e.stopPropagation()}>
   <div className={styles.dialogIcon} aria-hidden="true"><Trash2 size={22}/></div>
   <h3 id="confirm-title">{confirm.title}</h3>
