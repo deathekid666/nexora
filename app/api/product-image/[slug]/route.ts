@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { findBuiltInImages } from "@/lib/catalog-admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+// Kept short so that a photo change made in the admin shows up within a couple of minutes.
+const ORIGINAL_CACHE="public, max-age=60, s-maxage=120, stale-while-revalidate=600";
+const ORIGINAL_REF=/^\/api\/product-image\/([a-z0-9-]+)\?view=([0-3])&source=original$/;
 
 type ProductSource = {
   page: string;
@@ -167,6 +172,27 @@ export async function GET(
 
   if (!product) return new NextResponse("Unknown product", { status: 404 });
 
+  // Photos chosen in the admin win over the manufacturer images (unless the admin asks for the original on purpose).
+  const rawView=Math.max(0,Math.min(7,Number.parseInt(request.nextUrl.searchParams.get("view") || "0",10) || 0));
+  let originalView=Math.min(5,rawView);
+  if (request.nextUrl.searchParams.get("source")!=="original") {
+    try {
+      const custom=await findBuiltInImages(slug);
+      if (custom.length) {
+        const chosen=custom[rawView];
+        if (!chosen) return new NextResponse("No image for this view", { status: 404, headers: { "Cache-Control": "public, max-age=60, s-maxage=60" } });
+        const original=ORIGINAL_REF.exec(chosen);
+        if (original && original[1]===slug) {
+          originalView=Number(original[2]);
+        } else if (/^https:\/\//i.test(chosen)) {
+          return NextResponse.redirect(chosen, { status: 307, headers: { "Cache-Control": "public, max-age=60, s-maxage=60, stale-while-revalidate=300" } });
+        }
+      }
+    } catch {
+      // Database unavailable: fall back to the manufacturer images so the shop keeps working.
+    }
+  }
+
   const discovered:string[]=[];
 
   try {
@@ -195,7 +221,7 @@ export async function GET(
       .sort((a,b)=>scoreCandidate(b,product.keywords)-scoreCandidate(a,product.keywords)),
   ];
 
-  const requestedView=Math.max(0,Math.min(5,Number.parseInt(request.nextUrl.searchParams.get("view") || "0",10) || 0));
+  const requestedView=originalView;
   let validIndex=0;
   let firstValid:{bytes:ArrayBuffer;contentType:string;source:string}|null=null;
 
@@ -211,7 +237,7 @@ export async function GET(
           status: 200,
           headers: {
             "Content-Type": image.contentType,
-            "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
+            "Cache-Control": ORIGINAL_CACHE,
             "X-Lhawta-Image-Source": new URL(candidate).hostname,
             "X-Lhawta-Image-View": String(requestedView),
           },
@@ -229,7 +255,7 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": firstValid.contentType,
-        "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
+        "Cache-Control": ORIGINAL_CACHE,
         "X-Lhawta-Image-Source": new URL(firstValid.source).hostname,
         "X-Lhawta-Image-View": "fallback-0",
       },

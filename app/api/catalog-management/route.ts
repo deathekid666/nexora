@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from "next/server";
 import {isAuthorizedAdmin} from "@/lib/admin-auth";
-import {listCatalogOverrides,saveCatalogOverride,listCustomProducts,createCustomProduct,updateCustomProduct,deleteCustomProduct,listTrashedCustomProducts,restoreCustomProduct,purgeCustomProduct,listManagedBuiltIns,saveBuiltInVariants} from "@/lib/catalog-admin";
+import {listCatalogOverrides,saveCatalogOverride,listCustomProducts,createCustomProduct,updateCustomProduct,deleteCustomProduct,listTrashedCustomProducts,restoreCustomProduct,purgeCustomProduct,listManagedBuiltIns,saveBuiltInVariants,saveBuiltInImages} from "@/lib/catalog-admin";
 import {storeProducts} from "@/lib/store-products";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -12,8 +12,8 @@ export async function GET(request:NextRequest){
 }
 export async function PATCH(request:NextRequest){
  if(!(await authorized(request)))return NextResponse.json({error:"Unauthorized"},{status:401});
- try{const input=await request.json();if(input.kind==="restore"){if(!await restoreCustomProduct(typeof input.slug==="string"?input.slug:""))return NextResponse.json({error:"Produit introuvable dans la corbeille."},{status:404});return NextResponse.json({ok:true})}if(input.kind==="custom"){await updateCustomProduct(typeof input.slug==="string"?input.slug:"",input);return NextResponse.json({ok:true})}if(Array.isArray(input.variants)){await saveBuiltInVariants(input.slug,input.variants,input.enabled);return NextResponse.json({ok:true})}await saveCatalogOverride(input.slug,input.priceMad,input.stock,input.enabled);return NextResponse.json({ok:true})}
- catch(error){const code=error instanceof Error?error.message:"";if(code==="PRODUCT_NOT_FOUND")return NextResponse.json({error:"Produit introuvable."},{status:404});if(code==="INVALID_PRODUCT")return NextResponse.json({error:"Informations produit invalides. Vérifiez les champs."},{status:400});return NextResponse.json({error:"Invalid update"},{status:400})}
+ try{const input=await request.json();if(input.kind==="builtin-images"){await saveBuiltInImages(typeof input.slug==="string"?input.slug:"",input.images);return NextResponse.json({ok:true})}if(input.kind==="restore"){if(!await restoreCustomProduct(typeof input.slug==="string"?input.slug:""))return NextResponse.json({error:"Produit introuvable dans la corbeille."},{status:404});return NextResponse.json({ok:true})}if(input.kind==="custom"){await updateCustomProduct(typeof input.slug==="string"?input.slug:"",input);return NextResponse.json({ok:true})}if(Array.isArray(input.variants)){await saveBuiltInVariants(input.slug,input.variants,input.enabled);return NextResponse.json({ok:true})}await saveCatalogOverride(input.slug,input.priceMad,input.stock,input.enabled);return NextResponse.json({ok:true})}
+ catch(error){const code=error instanceof Error?error.message:"";if(code==="PRODUCT_NOT_FOUND")return NextResponse.json({error:"Produit introuvable."},{status:404});if(code==="INVALID_IMAGES")return NextResponse.json({error:"Images invalides : 8 maximum, au format https."},{status:400});if(code==="INVALID_PRODUCT")return NextResponse.json({error:"Informations produit invalides. Vérifiez les champs."},{status:400});return NextResponse.json({error:"Invalid update"},{status:400})}
 }
 export async function POST(request:NextRequest){
  if(!(await authorized(request)))return NextResponse.json({error:"Unauthorized"},{status:401});

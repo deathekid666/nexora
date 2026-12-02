@@ -10,7 +10,8 @@ type Custom={productSlug:string;categorySlug:string;categoryTitle:string;brand:s
 type Trashed={slug:string;brand:string;name:string;image:string;deletedAt:string};
 type Entry={slug:string;priceMad:number;stock:number;enabled:boolean;variants:DraftVariant[]};
 type DraftVariant={storage:string;color:string;priceMad:string;compareAtPriceMad:string;stock:string};
-type Managed={slug:string;name:string;brand:string;category:string;image:string;price:string;oldPrice?:string;variants:{storage:string;color:string;priceMad:number;compareAtPriceMad:number|null;stock:number}[];enabled:boolean};
+type Managed={slug:string;name:string;brand:string;category:string;image:string;price:string;oldPrice?:string;variants:{storage:string;color:string;priceMad:number;compareAtPriceMad:number|null;stock:number}[];enabled:boolean;images:string[];originalImages:string[]};
+type PhotoEdit={slug:string;images:string[];removed:string[]};
 const money=(v:string)=>Number(v.replace(/[^0-9]/g,""))||0;
 const emptyVariant=():DraftVariant=>({storage:"128 Go",color:"Noir",priceMad:"",compareAtPriceMad:"",stock:"1"});
 export default function CatalogAdminClient(){
@@ -24,6 +25,35 @@ export default function CatalogAdminClient(){
  const [images,setImages]=useState<string[]>([]),[uploadingImages,setUploadingImages]=useState(false);
  const imageInputRef=useRef<HTMLInputElement>(null),formRef=useRef<HTMLElement>(null);
  const [editingSlug,setEditingSlug]=useState<string|null>(null),[removedImages,setRemovedImages]=useState<string[]>([]);
+ const [photoEdit,setPhotoEdit]=useState<PhotoEdit|null>(null),photoInputRef=useRef<HTMLInputElement>(null);
+ function startPhotos(p:Managed){setPhotoEdit({slug:p.slug,images:p.images.length?p.images:p.originalImages,removed:[]})}
+ function photoChange(fn:(s:PhotoEdit)=>PhotoEdit){setPhotoEdit(current=>current?fn(current):current)}
+ function photoRemove(index:number){photoChange(s=>{const gone=s.images[index];return {...s,images:s.images.filter((_,i)=>i!==index),removed:s.removed.includes(gone)?s.removed:[...s.removed,gone]}})}
+ function photoMove(index:number,direction:-1|1){photoChange(s=>{const target=index+direction;if(target<0||target>=s.images.length)return s;const next=[...s.images];[next[index],next[target]]=[next[target],next[index]];return {...s,images:next}})}
+ function photoMain(index:number){photoChange(s=>({...s,images:[s.images[index],...s.images.filter((_,i)=>i!==index)]}))}
+ function photoRestore(url:string){if(photoEdit&&photoEdit.images.length>=8){setNotice("8 photos maximum par produit. Retirez-en une avant de restaurer.");return}photoChange(s=>({...s,images:[...s.images,url],removed:s.removed.filter(item=>item!==url)}))}
+ async function handlePhotoSelect(event:ChangeEvent<HTMLInputElement>){
+  const selected=Array.from(event.currentTarget.files||[]);event.currentTarget.value="";
+  if(!selected.length||!photoEdit)return;
+  if(photoEdit.images.length+selected.length>8){setNotice("8 photos maximum par produit.");return}
+  const allowed=new Set(["image/jpeg","image/png","image/webp","image/avif"]);
+  if(selected.find(file=>!allowed.has(file.type)||file.size>10*1024*1024||file.size===0)){setNotice("Format non pris en charge ou fichier trop lourd : utilisez JPG, PNG, WEBP ou AVIF, jusqu’à 10 Mo par image.");return}
+  setUploadingImages(true);setNotice("");
+  try{
+   const uploaded:string[]=[];
+   for(let i=0;i<selected.length;i++){
+    const file=selected[i],safeName=file.name.replace(/[^A-Za-z0-9._-]/g,"-").slice(-100)||"product-image";
+    const blob=await upload("products/"+crypto.randomUUID()+"-"+safeName,file,{access:"public",handleUploadUrl:"/api/admin/upload"});
+    uploaded.push(blob.url);setNotice("Téléversement des photos… "+(i+1)+"/"+selected.length);
+   }
+   photoChange(s=>({...s,images:[...s.images,...uploaded]}));
+   setNotice(uploaded.length+" photo"+(uploaded.length>1?"s":"")+" ajoutée"+(uploaded.length>1?"s":"")+". Cliquez sur « Enregistrer les photos » pour les publier.");
+  }catch(error){setNotice(error instanceof Error?error.message:"Échec du téléversement. Vérifiez votre connexion puis réessayez.")}
+  finally{setUploadingImages(false)}
+ }
+ async function postPhotos(slug:string,images:string[],successMessage:string){setBusy(true);setNotice("");try{const r=await fetch("/api/catalog-management",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({kind:"builtin-images",slug,images})});const d=await r.json();if(!r.ok)throw Error(d.error||"Enregistrement des photos impossible.");setPhotoEdit(null);setNotice(successMessage);await load()}catch(e){setNotice(e instanceof Error?e.message:"Erreur")}finally{setBusy(false)}}
+ function savePhotos(p:Managed){if(!photoEdit)return;if(!photoEdit.images.length){setNotice("Gardez au moins une photo, ou utilisez « Photos d’origine ».");return}const sameAsOriginal=photoEdit.images.length===p.originalImages.length&&photoEdit.images.every((url,i)=>url===p.originalImages[i]);void postPhotos(p.slug,sameAsOriginal?[]:photoEdit.images,"Photos enregistrées. Elles apparaissent sur le site dans quelques instants.")}
+ function resetPhotos(p:Managed){setConfirm({title:"Revenir aux photos d’origine ?",name:p.brand+" "+p.name,message:"Vos photos ne seront plus affichées sur le site : les photos officielles du fabricant reviennent. Vos fichiers restent stockés, vous pourrez les ajouter de nouveau.",confirmLabel:"Photos d’origine",onConfirm:()=>void postPhotos(p.slug,[],"Photos d’origine rétablies.")})}
  const blankForm={name:"",brand:"",categorySlug:"smartphones",image:"",badge:"",specs:""};
  function startEdit(p:Custom){
   const imgs=p.images&&p.images.length?p.images:[p.image];
@@ -140,8 +170,16 @@ export default function CatalogAdminClient(){
  <div className={styles.cardActions}><button className={styles.secondaryButton} type="button" disabled={busy} onClick={()=>void restoreTrashed(t.slug)}>Restaurer</button><button className={styles.deleteButton} type="button" disabled={busy} onClick={()=>purge(t.slug,t.brand+" "+t.name)}>Supprimer définitivement</button></div></article>})}</div>
  </section>}
  <section className={styles.listSection}><div className={styles.listHeading}><div><span className={styles.sectionTag}>RÉFÉRENCES DU SITE</span><h2>Produits déjà intégrés <small>{managed.filter(p=>p.enabled).length}</small></h2><p>Modifiez les combinaisons, ajoutez des couleurs ou stockages, puis définissez prix, promotions et stock pour chaque option.</p></div></div>
- <div className={styles.builtInList}>{managed.filter(p=>p.enabled).map(p=>{const entry=entries[p.slug];if(!entry)return null;return <article key={p.slug} className={styles.builtInEditor}>
-  <div className={styles.builtInTop}><div><strong>{p.brand} {p.name}</strong><span>{p.category} · {p.variants.length} options</span></div><label className={styles.toggle}>Visible sur le site<input type="checkbox" checked={entry.enabled} onChange={e=>setEntries({...entries,[p.slug]:{...entry,enabled:e.target.checked}})}/></label></div>
+ <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple hidden onChange={handlePhotoSelect}/>
+ <div className={styles.builtInList}>{managed.filter(p=>p.enabled).map(p=>{const entry=entries[p.slug];if(!entry)return null;const editing=photoEdit?.slug===p.slug?photoEdit:null;return <article key={p.slug} className={styles.builtInEditor}>
+  <div className={styles.builtInTop}><div className={styles.builtInIdentity}><img className={styles.builtInThumb} src={p.images[0]||p.originalImages[0]} alt="" width="56" height="56"/><div><strong>{p.brand} {p.name}</strong><span>{p.category} · {p.variants.length} options · {p.images.length?p.images.length+" photo"+(p.images.length>1?"s":"")+" personnalisée"+(p.images.length>1?"s":""):"photos d’origine"}</span></div></div><div className={styles.builtInTopActions}><button type="button" className={styles.secondaryButton} disabled={busy||uploadingImages} onClick={()=>editing?setPhotoEdit(null):startPhotos(p)}><ImagePlus size={16}/>{editing?"Fermer les photos":"Photos"}</button><label className={styles.toggle}>Visible sur le site<input type="checkbox" checked={entry.enabled} onChange={e=>setEntries({...entries,[p.slug]:{...entry,enabled:e.target.checked}})}/></label></div></div>
+  {editing&&<div className={styles.photoPanel}>
+   <div className={styles.photoPanelHead}><strong>Photos du produit</strong><span>La première photo est l’image principale. 8 maximum · JPG, PNG, WEBP ou AVIF · 10 Mo par image · qualité d’origine conservée.</span></div>
+   <div className={styles.imageUploadActions}><button className={styles.secondaryButton} type="button" disabled={busy||uploadingImages||editing.images.length>=8} onClick={()=>photoInputRef.current?.click()}><ImagePlus size={16}/>{uploadingImages?"Téléversement…":"Ajouter des photos depuis le PC"}</button>{p.images.length>0&&<button className={styles.secondaryButton} type="button" disabled={busy||uploadingImages} onClick={()=>resetPhotos(p)}>Photos d’origine</button>}</div>
+   {editing.images.length>0?<div className={styles.imageGrid}>{editing.images.map((url,index)=><article className={styles.imageItem} key={url}><img src={url} alt={"Photo "+(index+1)}/><div className={styles.imageItemActions}><button type="button" className={index===0?styles.mainImageButton:styles.setMainButton} disabled={busy||uploadingImages||index===0} onClick={()=>photoMain(index)}>{index===0?"Image principale":"Définir principale"}</button><button type="button" className={styles.imageIconButton} aria-label="Déplacer vers le haut" title="Déplacer vers le haut" disabled={busy||uploadingImages||index===0} onClick={()=>photoMove(index,-1)}><ArrowUp size={15}/></button><button type="button" className={styles.imageIconButton} aria-label="Déplacer vers le bas" title="Déplacer vers le bas" disabled={busy||uploadingImages||index===editing.images.length-1} onClick={()=>photoMove(index,1)}><ArrowDown size={15}/></button><button type="button" className={styles.imageIconButton+" "+styles.deleteImageButton} aria-label="Retirer la photo" title="Retirer la photo" disabled={busy||uploadingImages} onClick={()=>photoRemove(index)}><Trash2 size={15}/></button></div></article>)}</div>:<p className={styles.imageEmpty}>Aucune photo. Ajoutez-en une, restaurez une photo retirée ou revenez aux photos d’origine.</p>}
+   {editing.removed.length>0&&<div className={styles.removedImages}><strong>Photos retirées · {editing.removed.length}</strong><span>Restaurez-les tant que vous n’avez pas enregistré ou fermé ce panneau.</span><div className={styles.removedGrid}>{editing.removed.map((url,index)=><article className={styles.removedItem} key={url}><img src={url} alt={"Photo retirée "+(index+1)}/><button type="button" className={styles.restoreButton} disabled={busy||uploadingImages} onClick={()=>photoRestore(url)}>Restaurer</button></article>)}</div></div>}
+   <div className={styles.builtInActions}><button type="button" className={styles.primaryButton} disabled={busy||uploadingImages} onClick={()=>savePhotos(p)}>Enregistrer les photos</button><button type="button" className={styles.secondaryButton} disabled={busy||uploadingImages} onClick={()=>setPhotoEdit(null)}>Annuler</button></div>
+  </div>}
   <div className={styles.existingVariants}>{entry.variants.map((v,i)=><div key={i} className={styles.existingVariantRow}>
    <label>Stockage / version<input value={v.storage} onChange={e=>{const variants=entry.variants.map((x,j)=>j===i?{...x,storage:e.target.value}:x);setEntries({...entries,[p.slug]:{...entry,variants}})}}/></label>
    <label>Couleur<input value={v.color} onChange={e=>{const variants=entry.variants.map((x,j)=>j===i?{...x,color:e.target.value}:x);setEntries({...entries,[p.slug]:{...entry,variants}})}}/></label>

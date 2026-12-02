@@ -25,14 +25,16 @@ export default function StoreProductDetail({product}:{product:StoreProduct}){
   const [variant,setVariant]=useState(product.variants[0]||"Standard");
   const [color,setColor]=useState(product.colors[0]||"Standard");
   const [managed,setManaged]=useState<{storage:string;color:string;priceMad:number;compareAtPriceMad:number|null;stock:number}[]|null>(null);
-  useEffect(()=>{let live=true;fetch("/api/catalog-options?slug="+encodeURIComponent(product.slug),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(live&&d?.variants?.length)setManaged(d.variants)}).catch(()=>{});return()=>{live=false}},[product.slug]);
+  const [adminImages,setAdminImages]=useState<string[]>([]);
+  useEffect(()=>{let live=true;fetch("/api/catalog-options?slug="+encodeURIComponent(product.slug),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(!live||!d)return;if(d.variants?.length)setManaged(d.variants);if(Array.isArray(d.images)&&d.images.length){setAdminImages(d.images);setImageIndex(0)}}).catch(()=>{});return()=>{live=false}},[product.slug]);
+  const gallery=adminImages.length?adminImages:product.gallery;
   const storageOptions=managed?.length?[...new Set(managed.map(v=>v.storage))]:product.variants;
   const colorOptions=managed?.length?[...new Set(managed.filter(v=>v.storage===variant).map(v=>v.color))]:product.colors;
   const selectedOption=managed?.find(v=>v.storage===variant&&v.color===color);
   const optionPrice=selectedOption?new Intl.NumberFormat("fr-MA").format(selectedOption.priceMad)+" DH":product.price;
   const optionCompareAt=selectedOption?.compareAtPriceMad?new Intl.NumberFormat("fr-MA").format(selectedOption.compareAtPriceMad)+" DH":product.oldPrice;
   useEffect(()=>{if(!managed?.length)return;const current=managed.find(v=>v.storage===variant&&v.color===color);if(!current){setVariant(managed[0].storage);setColor(managed[0].color)}},[managed,variant,color]);
-  const selectedImage=product.gallery[imageIndex]||product.gallery[0];
+  const selectedImage=gallery[imageIndex]||gallery[0];
 
   const addAndGoToCart=()=>{
     addToCart({
@@ -43,7 +45,7 @@ export default function StoreProductDetail({product}:{product:StoreProduct}){
       variant,
       color,
       qty:1,
-      image:product.gallery[0],
+      image:gallery[0],
     });
     router.push("/cart");
   };
@@ -77,7 +79,7 @@ export default function StoreProductDetail({product}:{product:StoreProduct}){
           </div>
 
           <div className="pdetail-thumbs">
-            {product.gallery.map((src,index)=>(
+            {gallery.map((src,index)=>(
               <button
                 key={src}
                 className={index===imageIndex?"active":""}
@@ -88,7 +90,7 @@ export default function StoreProductDetail({product}:{product:StoreProduct}){
               </button>
             ))}
           </div>
-          <small className="pdetail-gallery-note">Images officielles de référence · les couleurs et accessoires peuvent varier selon la version.</small>
+          {!adminImages.length&&<small className="pdetail-gallery-note">Images officielles de référence · les couleurs et accessoires peuvent varier selon la version.</small>}
         </div>
 
         <aside className="pdetail-buy">

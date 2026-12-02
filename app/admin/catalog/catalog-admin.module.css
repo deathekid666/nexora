@@ -57,3 +57,14 @@
 
 .stockLow{color:#b45309;font-weight:750}
 .stockOut{color:#ba3434;font-weight:750}
+
+.builtInTop>.builtInIdentity{display:flex;align-items:center;gap:12px;min-width:0}
+.builtInTop>.builtInIdentity>div{display:grid;gap:5px;min-width:0}
+.builtInThumb{flex:none;width:56px;height:56px;object-fit:contain;border-radius:10px;background:#f1f5fa;border:1px solid #e1eaf4}
+.builtInTop>.builtInTopActions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.builtInTopActions .secondaryButton{display:inline-flex;align-items:center;gap:8px;min-height:40px}
+.photoPanel{display:grid;gap:12px;margin:16px 0 4px;padding:16px;border:1px solid #cfe0f5;border-radius:14px;background:#f5f9ff}
+.photoPanelHead{display:grid;gap:4px}
+.photoPanelHead strong{font-size:16px;color:#102b4d}
+.photoPanelHead span{color:#65768b;font-size:13px;line-height:1.5}
+@media (max-width:560px){.builtInTop>.builtInTopActions{width:100%;justify-content:space-between}.builtInTop>.builtInTopActions .secondaryButton{flex:1}.imageGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
