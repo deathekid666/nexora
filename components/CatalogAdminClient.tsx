@@ -15,6 +15,8 @@ const emptyVariant=():DraftVariant=>({storage:"128 Go",color:"Noir",priceMad:"",
 export default function CatalogAdminClient(){
  const [products,setProducts]=useState<Base[]>([]),[custom,setCustom]=useState<Custom[]>([]),[entries,setEntries]=useState<Record<string,Entry>>({}),[managed,setManaged]=useState<Managed[]>([]);
  const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
+ const [confirm,setConfirm]=useState<{title:string;name:string;message:string;confirmLabel:string;onConfirm:()=>void}|null>(null);
+ useEffect(()=>{if(!confirm)return;const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape")setConfirm(null)};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey)},[confirm]);
  const [form,setForm]=useState({name:"",brand:"",categorySlug:"smartphones",image:"",badge:"",specs:""});
  const [variants,setVariants]=useState<DraftVariant[]>([emptyVariant()]);
  const [images,setImages]=useState<string[]>([]),[uploadingImages,setUploadingImages]=useState(false);
@@ -62,8 +64,9 @@ export default function CatalogAdminClient(){
   setNotice("Produit publié sur le site.");setForm({...form,name:"",brand:"",image:"",badge:"",specs:""});setImages([]);setVariants([emptyVariant()]);
   await load();
  }catch(e){setNotice(e instanceof Error?e.message:"Erreur")}finally{setBusy(false)}}
- async function remove(slug:string,name:string){if(!window.confirm("Supprimer « "+name+" » du catalogue du site ?"))return;setBusy(true);setNotice("");try{const r=await fetch("/api/catalog-management?slug="+encodeURIComponent(slug),{method:"DELETE"});const d=await r.json();if(!r.ok)throw Error(d.error||"Suppression impossible.");setNotice("Produit supprimé.");await load()}catch(e){setNotice(e instanceof Error?e.message:"Erreur")}finally{setBusy(false)}}
- async function removeBuiltIn(entry:Entry,name:string){if(!window.confirm("Supprimer « "+name+" » du site ? Le produit ne sera plus visible par les clients. Vous pourrez le réactiver avec « Visible sur le site »."))return;await saveEntry({...entry,enabled:false},"Produit supprimé du site.")}
+ function remove(slug:string,name:string){setConfirm({title:"Supprimer ce produit ?",name,message:"Ce produit sera définitivement retiré du catalogue et du site. Cette action est irréversible.",confirmLabel:"Supprimer définitivement",onConfirm:()=>void performRemove(slug)})}
+ async function performRemove(slug:string){setBusy(true);setNotice("");try{const r=await fetch("/api/catalog-management?slug="+encodeURIComponent(slug),{method:"DELETE"});const d=await r.json();if(!r.ok)throw Error(d.error||"Suppression impossible.");setNotice("Produit supprimé.");await load()}catch(e){setNotice(e instanceof Error?e.message:"Erreur")}finally{setBusy(false)}}
+ function removeBuiltIn(entry:Entry,name:string){setConfirm({title:"Supprimer ce produit du site ?",name,message:"Il ne sera plus visible par les clients. Vous pourrez le réactiver à tout moment avec « Visible sur le site ».",confirmLabel:"Supprimer du site",onConfirm:()=>void saveEntry({...entry,enabled:false},"Produit supprimé du site.")})}
  async function saveEntry(entry:Entry,successMessage="Options, prix et stocks enregistrés."){setBusy(true);try{const r=await fetch("/api/catalog-management",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({...entry,variants:entry.variants.map(v=>({storage:v.storage,color:v.color,priceMad:Number(v.priceMad),compareAtPriceMad:v.compareAtPriceMad?Number(v.compareAtPriceMad):null,stock:Number(v.stock)}))})});const d=await r.json();if(!r.ok)throw Error(d.error||"Mise à jour impossible");setNotice(successMessage);await load()}catch(e){setNotice(e instanceof Error?e.message:"Erreur")}finally{setBusy(false)}}
  const setVariant=(index:number,key:keyof DraftVariant,value:string)=>setVariants(current=>current.map((v,i)=>i===index?{...v,[key]:value}:v));
  return <main className={styles.page}><StoreHeader/><section className={styles.wrap}>
@@ -112,5 +115,13 @@ export default function CatalogAdminClient(){
   </div>)}</div>
   <div className={styles.builtInActions}><button type="button" className={styles.secondaryButton} onClick={()=>setEntries({...entries,[p.slug]:{...entry,variants:[...entry.variants,{storage:"Nouvelle capacité "+(entry.variants.length+1),color:"Nouvelle couleur "+(entry.variants.length+1),priceMad:String(entry.priceMad),compareAtPriceMad:"",stock:"0"}]}})}>+ Ajouter stockage / couleur</button><button type="button" className={styles.primaryButton} disabled={busy} onClick={()=>void saveEntry(entry)}>Enregistrer les modifications</button><button type="button" className={styles.deleteButton} disabled={busy||!entry.enabled} onClick={()=>void removeBuiltIn(entry,p.brand+" "+p.name)}>{entry.enabled?"Supprimer du site":"Supprimé du site"}</button></div>
  </article>})}</div>
- </section></section></main>;
+ </section>
+ {confirm&&<div className={styles.dialogBackdrop} onClick={()=>setConfirm(null)}><div className={styles.dialog} role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc" onClick={e=>e.stopPropagation()}>
+  <div className={styles.dialogIcon} aria-hidden="true"><Trash2 size={22}/></div>
+  <h3 id="confirm-title">{confirm.title}</h3>
+  <p className={styles.dialogName}>{confirm.name}</p>
+  <p id="confirm-desc" className={styles.dialogText}>{confirm.message}</p>
+  <div className={styles.dialogActions}><button type="button" className={styles.secondaryButton} autoFocus onClick={()=>setConfirm(null)}>Annuler</button><button type="button" className={styles.dialogDanger} onClick={()=>{const run=confirm.onConfirm;setConfirm(null);run()}}>{confirm.confirmLabel}</button></div>
+ </div></div>}
+ </section></main>;
 }
