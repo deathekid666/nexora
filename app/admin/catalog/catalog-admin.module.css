@@ -43,3 +43,6 @@
 .restoreButton:hover{background:#eef5ff;transform:translateY(-1px)}
 .restoreButton:disabled{opacity:.58;cursor:not-allowed}
 @media (max-width:640px){.cardActions{width:100%}.cardActions button{flex:1}}
+
+.trashCard{background:#fafbfd;border-style:dashed}
+.trashCard img{filter:grayscale(.4);opacity:.8}

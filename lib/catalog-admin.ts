@@ -11,6 +11,7 @@ export async function catalogSchema(){
  await sql.query("CREATE TABLE IF NOT EXISTS lhawta_custom_products (slug text PRIMARY KEY,category_slug text NOT NULL,brand text NOT NULL,name text NOT NULL,image text NOT NULL,images jsonb NOT NULL DEFAULT '[]'::jsonb,price_mad integer NOT NULL CHECK(price_mad>0),badge text,specs jsonb NOT NULL DEFAULT '[]'::jsonb,stock integer NOT NULL DEFAULT 0 CHECK(stock>=0),enabled boolean NOT NULL DEFAULT true,created_at timestamptz NOT NULL DEFAULT now())");
  await sql.query("ALTER TABLE lhawta_custom_products ADD COLUMN IF NOT EXISTS variants jsonb NOT NULL DEFAULT '[]'::jsonb");
  await sql.query("ALTER TABLE lhawta_custom_products ADD COLUMN IF NOT EXISTS images jsonb NOT NULL DEFAULT '[]'::jsonb");
+ await sql.query("ALTER TABLE lhawta_custom_products ADD COLUMN IF NOT EXISTS deleted_at timestamptz");
  await sql.query("UPDATE lhawta_custom_products SET images=jsonb_build_array(image) WHERE jsonb_array_length(images)=0 AND image IS NOT NULL AND image<>''");
 }
 export async function listCatalogOverrides():Promise<CatalogOverride[]>{await catalogSchema();return await db().query('SELECT slug,price_mad AS "priceMad",stock,enabled,updated_at::text AS "updatedAt" FROM lhawta_catalog_overrides ORDER BY slug') as CatalogOverride[];}
@@ -113,6 +114,7 @@ export async function createCustomProduct(input:Record<string,unknown>){
  const base=safeSlug(categorySlug+"-"+name);if(base.length<2)throw new Error("INVALID_SLUG");
  const slug=base,priceMad=Math.min(...variants.map(v=>v.priceMad)),stock=variants.reduce((sum,v)=>sum+v.stock,0);
  await catalogSchema();
+ await db().query("DELETE FROM lhawta_custom_products WHERE slug=$1 AND deleted_at IS NOT NULL",[slug]);
  const rows=await db().query("INSERT INTO lhawta_custom_products(slug,category_slug,brand,name,image,images,price_mad,badge,specs,stock,variants) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9::jsonb,$10,$11::jsonb) ON CONFLICT(slug) DO NOTHING RETURNING slug",[slug,categorySlug,brand,name,image,JSON.stringify(images),priceMad,badge||null,JSON.stringify(specs),stock,JSON.stringify(variants)]) as Array<{slug:string}>;
  if(!rows.length)throw new Error("PRODUCT_EXISTS");return slug;
 }
@@ -124,8 +126,20 @@ export async function updateCustomProduct(slug:string,input:Record<string,unknow
  const rows=await db().query("UPDATE lhawta_custom_products SET category_slug=$2,brand=$3,name=$4,image=$5,images=$6::jsonb,price_mad=$7,badge=$8,specs=$9::jsonb,stock=$10,variants=$11::jsonb WHERE slug=$1 RETURNING slug",[slug,categorySlug,brand,name,image,JSON.stringify(images),priceMad,badge||null,JSON.stringify(specs),stock,JSON.stringify(variants)]) as Array<{slug:string}>;
  if(!rows.length)throw new Error("PRODUCT_NOT_FOUND");
 }
+export type TrashedProduct={slug:string;brand:string;name:string;image:string;deletedAt:string};
 export async function deleteCustomProduct(slug:string){
- await catalogSchema();const rows=await db().query("DELETE FROM lhawta_custom_products WHERE slug=$1 RETURNING slug",[slug]) as Array<{slug:string}>;return Boolean(rows.length);
+ await catalogSchema();const rows=await db().query("UPDATE lhawta_custom_products SET deleted_at=now(),enabled=false WHERE slug=$1 AND deleted_at IS NULL RETURNING slug",[slug]) as Array<{slug:string}>;return Boolean(rows.length);
+}
+export async function listTrashedCustomProducts():Promise<TrashedProduct[]>{
+ await catalogSchema();
+ await db().query("DELETE FROM lhawta_custom_products WHERE deleted_at IS NOT NULL AND deleted_at<now()-interval '30 days'");
+ return await db().query('SELECT slug,brand,name,image,deleted_at::text AS "deletedAt" FROM lhawta_custom_products WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC') as TrashedProduct[];
+}
+export async function restoreCustomProduct(slug:string){
+ await catalogSchema();const rows=await db().query("UPDATE lhawta_custom_products SET deleted_at=NULL,enabled=true WHERE slug=$1 AND deleted_at IS NOT NULL RETURNING slug",[slug]) as Array<{slug:string}>;return Boolean(rows.length);
+}
+export async function purgeCustomProduct(slug:string){
+ await catalogSchema();const rows=await db().query("DELETE FROM lhawta_custom_products WHERE slug=$1 AND deleted_at IS NOT NULL RETURNING slug",[slug]) as Array<{slug:string}>;return Boolean(rows.length);
 }
 export async function listDisabledBuiltInSlugs(){await catalogSchema();const rows=await db().query("SELECT slug FROM lhawta_catalog_overrides WHERE enabled=false") as Array<{slug:string}>;return rows.map(row=>row.slug);}
 export async function getCustomProductBySlug(slug:string){return (await listCustomProducts()).find(product=>product.productSlug===slug)||null;}
