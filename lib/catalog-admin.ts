@@ -126,6 +126,13 @@ export async function updateCustomProduct(slug:string,input:Record<string,unknow
  const rows=await db().query("UPDATE lhawta_custom_products SET category_slug=$2,brand=$3,name=$4,image=$5,images=$6::jsonb,price_mad=$7,badge=$8,specs=$9::jsonb,stock=$10,variants=$11::jsonb WHERE slug=$1 RETURNING slug",[slug,categorySlug,brand,name,image,JSON.stringify(images),priceMad,badge||null,JSON.stringify(specs),stock,JSON.stringify(variants)]) as Array<{slug:string}>;
  if(!rows.length)throw new Error("PRODUCT_NOT_FOUND");
 }
+export async function listReferencedImageUrls(){
+ await catalogSchema();
+ const rows=await db().query("SELECT image,images FROM lhawta_custom_products") as Array<{image:string|null;images:unknown}>;
+ const urls=new Set<string>();
+ for(const row of rows){if(row.image)urls.add(row.image);if(Array.isArray(row.images))for(const item of row.images)if(typeof item==="string")urls.add(item);}
+ return urls;
+}
 export type TrashedProduct={slug:string;brand:string;name:string;image:string;deletedAt:string};
 export async function deleteCustomProduct(slug:string){
  await catalogSchema();const rows=await db().query("UPDATE lhawta_custom_products SET deleted_at=now(),enabled=false WHERE slug=$1 AND deleted_at IS NULL RETURNING slug",[slug]) as Array<{slug:string}>;return Boolean(rows.length);
