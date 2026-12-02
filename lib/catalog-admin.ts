@@ -126,6 +126,47 @@ export async function updateCustomProduct(slug:string,input:Record<string,unknow
  const rows=await db().query("UPDATE lhawta_custom_products SET category_slug=$2,brand=$3,name=$4,image=$5,images=$6::jsonb,price_mad=$7,badge=$8,specs=$9::jsonb,stock=$10,variants=$11::jsonb WHERE slug=$1 RETURNING slug",[slug,categorySlug,brand,name,image,JSON.stringify(images),priceMad,badge||null,JSON.stringify(specs),stock,JSON.stringify(variants)]) as Array<{slug:string}>;
  if(!rows.length)throw new Error("PRODUCT_NOT_FOUND");
 }
+export type StockItem={slug:string;variant:string;color:string;quantity:number};
+type StockVariant={storage:string;color:string;priceMad:number;compareAtPriceMad:number|null;stock:number};
+async function adjustOneItem(item:StockItem,delta:number):Promise<"done"|"skip"|"retry">{
+ const sql=db(),builtIn=Boolean(storeProducts[item.slug]);
+ const table=builtIn?"lhawta_catalog_overrides":"lhawta_custom_products";
+ const rows=await sql.query("SELECT variants,stock FROM "+table+" WHERE slug=$1 LIMIT 1",[item.slug]) as Array<{variants:unknown;stock:number}>;
+ const row=rows[0];if(!row)return "skip";
+ const variants=Array.isArray(row.variants)?row.variants as StockVariant[]:[];
+ if(!variants.length){
+  if(builtIn)return "skip";
+  const updated=await sql.query("UPDATE lhawta_custom_products SET stock=stock+$2::int WHERE slug=$1 AND stock+$2::int>=0 RETURNING slug",[item.slug,delta]) as Array<{slug:string}>;
+  if(!updated.length)throw new Error("PRODUCT_OUT_OF_STOCK");
+  return "done";
+ }
+ const index=variants.findIndex(v=>v.storage===item.variant&&v.color===item.color);
+ if(index<0)return "skip";
+ const nextStock=Number(variants[index].stock)+delta;
+ if(nextStock<0)throw new Error("PRODUCT_OUT_OF_STOCK");
+ const next=variants.map((v,i)=>i===index?{...v,stock:nextStock}:v);
+ const total=next.reduce((sum,v)=>sum+Number(v.stock),0);
+ // Compare-and-swap on the variants JSON: if another order changed it meanwhile, nothing is written and the caller retries.
+ const updated=await sql.query("UPDATE "+table+" SET variants=$3::jsonb,stock=$4::int"+(builtIn?",updated_at=now()":"")+" WHERE slug=$1 AND variants=$2::jsonb RETURNING slug",[item.slug,JSON.stringify(variants),JSON.stringify(next),total]) as Array<{slug:string}>;
+ return updated.length?"done":"retry";
+}
+async function applyWithRetry(item:StockItem,delta:number){
+ for(let attempt=0;attempt<5;attempt++){const state=await adjustOneItem(item,delta);if(state!=="retry")return state}
+ throw new Error("STOCK_CONFLICT");
+}
+// direction -1 reserves stock for an order, +1 gives it back. All-or-nothing: a failure undoes what was already applied.
+export async function adjustStock(items:StockItem[],direction:1|-1){
+ await catalogSchema();
+ const applied:StockItem[]=[];
+ try{
+  for(const item of items){
+   if(await applyWithRetry(item,direction*item.quantity)==="done")applied.push(item);
+  }
+ }catch(error){
+  for(const item of applied.reverse()){try{await applyWithRetry(item,-direction*item.quantity)}catch(rollbackError){console.error("[LHAWTA stock rollback]",rollbackError)}}
+  throw error;
+ }
+}
 export async function listReferencedImageUrls(){
  await catalogSchema();
  const rows=await db().query("SELECT image,images FROM lhawta_custom_products") as Array<{image:string|null;images:unknown}>;

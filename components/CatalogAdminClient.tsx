@@ -32,6 +32,14 @@ export default function CatalogAdminClient(){
   setVariants(p.variants.length?p.variants.map(v=>({storage:v.storage,color:v.color,priceMad:String(v.priceMad),compareAtPriceMad:v.compareAtPriceMad?String(v.compareAtPriceMad):"",stock:String(v.stock)})):[emptyVariant()]);
   setNotice("");window.setTimeout(()=>formRef.current?.scrollIntoView({behavior:"smooth",block:"start"}),50);
  }
+ function startDuplicate(p:Custom){
+  const imgs=p.images&&p.images.length?p.images:[p.image];
+  setEditingSlug(null);setRemovedImages([]);setImages(imgs);
+  setForm({name:"",brand:p.brand,categorySlug:p.categorySlug,image:imgs[0]||"",badge:p.badge&&p.badge!=="Promo"?p.badge:"",specs:(p.specs||[]).join("\n")});
+  setVariants(p.variants.length?p.variants.map(v=>({storage:v.storage,color:v.color,priceMad:String(v.priceMad),compareAtPriceMad:v.compareAtPriceMad?String(v.compareAtPriceMad):"",stock:"0"})):[emptyVariant()]);
+  setNotice("Copie prête : donnez-lui un nouveau nom, vérifiez les prix et les stocks, puis publiez.");
+  window.setTimeout(()=>{formRef.current?.scrollIntoView({behavior:"smooth",block:"start"});document.getElementById("product-name")?.focus()},50);
+ }
  function cancelEdit(){setEditingSlug(null);setRemovedImages([]);setForm(blankForm);setImages([]);setVariants([emptyVariant()]);setNotice("")}
  function restoreImage(url:string){
   if(images.length>=8){setNotice("Vous pouvez avoir jusqu’à 8 images par produit. Retirez-en une avant de restaurer.");return;}
@@ -124,7 +132,7 @@ export default function CatalogAdminClient(){
  </form></section>
  <section className={styles.listSection}><div className={styles.listHeading}><div><span className={styles.sectionTag}>VOTRE CATALOGUE</span><h2>Produits publiés <small>{custom.length}</small></h2></div><button className={styles.secondaryButton} type="button" disabled={busy} onClick={()=>void load()}>Actualiser</button></div>
  {custom.length===0?<div className={styles.empty}><strong>Aucun produit ajouté pour le moment</strong><span>Les produits que vous publiez apparaîtront ici et sur le site.</span></div>:<div className={styles.productList}>{custom.map(p=><article key={p.productSlug} className={styles.productCard}>
- <img src={p.image} alt="" width="72" height="72"/><div className={styles.productInfo}><strong>{p.brand} {p.name}</strong><span>{p.categoryTitle} · Dès {p.price} · Stock {p.stockCount}</span><small>{p.variants.length} option{p.variants.length===1?"":"s"} · {p.variants.filter(v=>v.compareAtPriceMad).length} en promotion</small><a href={"/products/"+p.productSlug}>Voir sur le site</a></div><div className={styles.cardActions}><button className={styles.secondaryButton} type="button" disabled={busy} onClick={()=>startEdit(p)}>Modifier</button><button className={styles.deleteButton} type="button" disabled={busy} onClick={()=>void remove(p.productSlug,p.name)}>Supprimer</button></div></article>)}</div>}
+ <img src={p.image} alt="" width="72" height="72"/><div className={styles.productInfo}><strong>{p.brand} {p.name}</strong><span>{p.categoryTitle} · Dès {p.price} · {p.stockCount<=0?<b className={styles.stockOut}>Épuisé</b>:p.stockCount<=3?<b className={styles.stockLow}>Stock faible : {p.stockCount}</b>:"Stock "+p.stockCount}</span><small>{p.variants.length} option{p.variants.length===1?"":"s"} · {p.variants.filter(v=>v.compareAtPriceMad).length} en promotion</small><a href={"/products/"+p.productSlug}>Voir sur le site</a></div><div className={styles.cardActions}><button className={styles.secondaryButton} type="button" disabled={busy} onClick={()=>startEdit(p)}>Modifier</button><button className={styles.secondaryButton} type="button" disabled={busy} onClick={()=>startDuplicate(p)}>Dupliquer</button><button className={styles.deleteButton} type="button" disabled={busy} onClick={()=>void remove(p.productSlug,p.name)}>Supprimer</button></div></article>)}</div>}
  </section>
  {trashed.length>0&&<section className={styles.listSection}><div className={styles.listHeading}><div><span className={styles.sectionTag}>CORBEILLE</span><h2>Produits supprimés <small>{trashed.length}</small></h2><p>Conservés 30 jours, puis effacés automatiquement. Restaurez-les à tout moment avant.</p></div></div>
  <div className={styles.productList}>{trashed.map(t=>{const days=Math.max(0,30-Math.floor((Date.now()-new Date(t.deletedAt).getTime())/86400000));return <article key={t.slug} className={styles.productCard+" "+styles.trashCard}>

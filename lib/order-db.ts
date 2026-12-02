@@ -1,7 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { storeProducts } from "@/lib/store-products";
 import { getCatalogProductBySlug } from "@/lib/category-catalogs";
-import {findCustomProductForOrder,findBuiltInOverride} from "@/lib/catalog-admin";
+import {findCustomProductForOrder,findBuiltInOverride,adjustStock} from "@/lib/catalog-admin";
 
 export const ORDER_STATUSES=["NOUVEAU","CONFIRME","EXPEDIE","LIVRE","ANNULE"] as const;
 export type OrderStatus=typeof ORDER_STATUSES[number];
@@ -209,12 +209,16 @@ export async function createOrder(input:CreateOrderInput):Promise<SavedOrder>{
     }
   }
 
+  const stockItems=validated.items.map(item=>({slug:item.slug,variant:item.variant,color:item.color,quantity:item.quantity}));
+  await adjustStock(stockItems,-1);
+
   const orderId=crypto.randomUUID();
   const subtotalMad=validated.items.reduce((sum,item)=>sum+item.lineTotalMad,0);
   const shippingMad=0;
   const totalMad=subtotalMad+shippingMad;
 
   const itemJson=JSON.stringify(validated.items);
+  try{
   const result=await sql.query(
     "WITH new_order AS ("+
     " INSERT INTO lhawta_orders (id, order_number, status, customer_name, phone, city, address, note, subtotal_mad, shipping_mad, total_mad, payment_method, source)"+
@@ -243,6 +247,10 @@ export async function createOrder(input:CreateOrderInput):Promise<SavedOrder>{
 
   if(!result[0]||result[0].itemCount!==validated.items.length){
     throw new Error("ORDER_CREATE_FAILED");
+  }
+  }catch(error){
+    await adjustStock(stockItems,1).catch(rollbackError=>console.error("[LHAWTA stock release]",rollbackError));
+    throw error;
   }
 
   const order=await getOrderById(orderId);
@@ -317,6 +325,22 @@ export async function updateOrderStatus(id:string,status:OrderStatus):Promise<Sa
   if(!ORDER_STATUSES.includes(status)) throw new Error("INVALID_STATUS");
   await ensureOrderSchema();
   const sql=db();
+
+  if(status==="ANNULE"){
+    // Atomic claim: only the request that really moves the order to ANNULE gives its stock back (a double click cannot do it twice).
+    const claimed=await sql.query(
+      "UPDATE lhawta_orders SET status='ANNULE', updated_at=now() WHERE id=$1::uuid AND status IN ('NOUVEAU','CONFIRME') RETURNING id::text AS id",
+      [id]
+    ) as Array<{id:string}>;
+    if(claimed[0]){
+      const cancelled=await getOrderById(id);
+      if(cancelled){
+        try{await adjustStock(cancelled.items.map(item=>({slug:item.slug,variant:item.variant,color:item.color,quantity:item.quantity})),1)}
+        catch(error){console.error("[LHAWTA stock release on cancel]",error)}
+      }
+      return cancelled;
+    }
+  }
 
   const changed=await sql.query(
     "UPDATE lhawta_orders SET status=$1, updated_at=now() WHERE id=$2::uuid AND (status=$1 OR (status=\u0027NOUVEAU\u0027 AND $1 IN (\u0027CONFIRME\u0027,\u0027ANNULE\u0027)) OR (status=\u0027CONFIRME\u0027 AND $1 IN (\u0027EXPEDIE\u0027,\u0027ANNULE\u0027)) OR (status=\u0027EXPEDIE\u0027 AND $1=\u0027LIVRE\u0027)) RETURNING id::text AS id",

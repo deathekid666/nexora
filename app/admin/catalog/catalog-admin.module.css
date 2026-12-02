@@ -54,3 +54,6 @@
 @keyframes toastIn{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (max-width:480px){.toast{bottom:14px;width:calc(100vw - 24px);max-width:none}}
 @media (prefers-reduced-motion:reduce){.toast{animation:none}}
+
+.stockLow{color:#b45309;font-weight:750}
+.stockOut{color:#ba3434;font-weight:750}
