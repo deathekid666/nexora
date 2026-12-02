@@ -31,3 +31,15 @@
 @keyframes dialogPop{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
 @media (max-width:480px){.dialogBackdrop{align-items:flex-end;padding:12px}.dialog{max-width:none;padding:24px 18px 18px}.dialogActions{flex-direction:column-reverse}}
 @media (prefers-reduced-motion:reduce){.dialogBackdrop,.dialog{animation:none}}
+
+.cardActions{display:flex;flex:none;gap:8px;align-items:center;flex-wrap:wrap}
+.removedImages{margin-top:14px;padding:14px;border:1px dashed #f0c9c9;border-radius:14px;background:#fff8f8;display:grid;gap:6px}
+.removedImages strong{color:#ba3434;font-size:.95rem}
+.removedImages>span{color:#64748b;font-size:.85rem;line-height:1.45}
+.removedGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:6px}
+.removedItem{display:grid;gap:6px;padding:8px;border:1px solid #f0d6d6;border-radius:12px;background:#fff}
+.removedItem img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;background:#f1f5fa;opacity:.72;filter:grayscale(.35)}
+.restoreButton{min-height:38px;border:1px solid #cfe0f5;border-radius:9px;background:#fff;color:#1f5fae;font:inherit;font-weight:750;cursor:pointer;transition:background .15s,transform .15s}
+.restoreButton:hover{background:#eef5ff;transform:translateY(-1px)}
+.restoreButton:disabled{opacity:.58;cursor:not-allowed}
+@media (max-width:640px){.cardActions{width:100%}.cardActions button{flex:1}}

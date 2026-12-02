@@ -6,7 +6,7 @@ export const runtime="nodejs";
 export const dynamic="force-dynamic";
 
 const ALLOWED_TYPES=["image/jpeg","image/png","image/webp","image/avif"];
-const MAX_FILE_SIZE=5*1024*1024;
+const MAX_FILE_SIZE=10*1024*1024;
 
 export async function POST(request:Request){
   let body:HandleUploadBody;
