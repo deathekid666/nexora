@@ -238,3 +238,7 @@
 .specsActions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .specsActions span{margin-left:auto;color:var(--ink-3,#5b6b80);font-size:12.5px}
 @media (max-width:560px){.specRow{grid-template-columns:1fr 32px}.specRow .specName{grid-column:1/2}.specRow .specValue{grid-column:1/2}.specRow button{grid-column:2;grid-row:1/3}}
+.photoPanel .specRow input{width:100%;min-height:42px;padding:9px 12px;border:1.5px solid var(--line-strong);border-radius:5px;background:#fff;color:var(--ink);font:inherit;font-size:15px}
+.photoPanel .specRow input:focus{outline:none;border-color:var(--signal);box-shadow:0 0 0 3px rgba(8,108,255,.18)}
+.photoPanel .specRows{margin-top:12px}
+.photoPanel .specsActions{margin:12px 0}

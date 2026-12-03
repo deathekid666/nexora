@@ -16,6 +16,7 @@ async function runCatalogSchema(){
  await sql.query("CREATE TABLE IF NOT EXISTS lhawta_catalog_overrides (slug text PRIMARY KEY,price_mad integer NOT NULL CHECK(price_mad>0),stock integer NOT NULL CHECK(stock>=0),variants jsonb NOT NULL DEFAULT '[]'::jsonb,enabled boolean NOT NULL DEFAULT true,updated_at timestamptz NOT NULL DEFAULT now())");
  await sql.query("ALTER TABLE lhawta_catalog_overrides ADD COLUMN IF NOT EXISTS variants jsonb NOT NULL DEFAULT '[]'::jsonb");
  await sql.query("ALTER TABLE lhawta_catalog_overrides ADD COLUMN IF NOT EXISTS images jsonb NOT NULL DEFAULT '[]'::jsonb");
+ await sql.query("ALTER TABLE lhawta_catalog_overrides ADD COLUMN IF NOT EXISTS specs jsonb");
  await sql.query("CREATE TABLE IF NOT EXISTS lhawta_custom_products (slug text PRIMARY KEY,category_slug text NOT NULL,brand text NOT NULL,name text NOT NULL,image text NOT NULL,images jsonb NOT NULL DEFAULT '[]'::jsonb,price_mad integer NOT NULL CHECK(price_mad>0),badge text,specs jsonb NOT NULL DEFAULT '[]'::jsonb,stock integer NOT NULL DEFAULT 0 CHECK(stock>=0),enabled boolean NOT NULL DEFAULT true,created_at timestamptz NOT NULL DEFAULT now())");
  await sql.query("ALTER TABLE lhawta_custom_products ADD COLUMN IF NOT EXISTS variants jsonb NOT NULL DEFAULT '[]'::jsonb");
  await sql.query("ALTER TABLE lhawta_custom_products ADD COLUMN IF NOT EXISTS images jsonb NOT NULL DEFAULT '[]'::jsonb");
@@ -47,7 +48,7 @@ function parseVariants(value:unknown):CatalogVariant[]{
 }
 
 export type BuiltInVariant={storage:string;color:string;priceMad:number;compareAtPriceMad:number|null;stock:number};
-export type ManagedBuiltInProduct={slug:string;name:string;brand:string;category:string;image:string;price:string;oldPrice?:string;variants:BuiltInVariant[];enabled:boolean;images:string[];originalImages:string[]};
+export type ManagedBuiltInProduct={slug:string;name:string;brand:string;category:string;image:string;price:string;oldPrice?:string;variants:BuiltInVariant[];enabled:boolean;images:string[];originalImages:string[];specs:string[]|null;originalSpecs:string[]};
 function parseBuiltInVariants(value:unknown):BuiltInVariant[]{
  if(!Array.isArray(value)||value.length<1||value.length>100)throw new Error("INVALID_VARIANTS");
  const seen=new Set<string>();
@@ -67,14 +68,36 @@ function defaultVariants(slug:string):BuiltInVariant[]{
 }
 export async function listManagedBuiltIns():Promise<ManagedBuiltInProduct[]>{
  await catalogSchema();
- const rows=await db().query('SELECT slug,price_mad AS "priceMad",stock,enabled,variants,images FROM lhawta_catalog_overrides') as Array<{slug:string;priceMad:number;stock:number;enabled:boolean;variants:BuiltInVariant[];images:unknown}>;
+ const rows=await db().query('SELECT slug,price_mad AS "priceMad",stock,enabled,variants,images,specs FROM lhawta_catalog_overrides') as Array<{slug:string;priceMad:number;stock:number;enabled:boolean;variants:BuiltInVariant[];images:unknown;specs:unknown}>;
  const bySlug=new Map(rows.map(r=>[r.slug,r]));
  return Object.values(storeProducts).map(p=>{
   const saved=bySlug.get(p.slug),variants=saved?.variants?.length?saved.variants:defaultVariants(p.slug);
   const lowest=variants.reduce((a,b)=>a.priceMad<=b.priceMad?a:b);
   const compareAt=lowest.compareAtPriceMad;
-  return {slug:p.slug,name:p.name,brand:p.brand,category:p.category,image:p.gallery[0],price:moneyMad(lowest.priceMad),oldPrice:compareAt&&compareAt>lowest.priceMad?moneyMad(compareAt):undefined,variants,enabled:saved?.enabled??true,images:Array.isArray(saved?.images)?(saved.images as unknown[]).filter((item):item is string=>typeof item==="string"):[],originalImages:[0,1,2,3].map(view=>"/api/product-image/"+p.slug+"?view="+view+"&source=original")};
+  return {slug:p.slug,name:p.name,brand:p.brand,category:p.category,image:p.gallery[0],price:moneyMad(lowest.priceMad),oldPrice:compareAt&&compareAt>lowest.priceMad?moneyMad(compareAt):undefined,variants,enabled:saved?.enabled??true,images:Array.isArray(saved?.images)?(saved.images as unknown[]).filter((item):item is string=>typeof item==="string"):[],originalImages:[0,1,2,3].map(view=>"/api/product-image/"+p.slug+"?view="+view+"&source=original"),specs:cleanSpecList(saved?.specs),originalSpecs:originalSpecLines(p.slug)};
  });
+}
+// Specs of a built-in product: the original grouped sheet flattened to "Label : value" lines, or the list saved in the admin (null = original).
+export const BUILTIN_SPEC_MAX=24;
+function cleanSpecList(value:unknown):string[]|null{
+ if(!Array.isArray(value))return null;
+ const list=value.filter((s):s is string=>typeof s==="string").map(s=>s.trim().slice(0,100)).filter(Boolean).slice(0,BUILTIN_SPEC_MAX);
+ return list.length?list:null;
+}
+function originalSpecLines(slug:string):string[]{
+ const p=storeProducts[slug];if(!p)return[];
+ return p.specs.flatMap(group=>group.rows.map(row=>(row.label+" : "+row.value).slice(0,100))).slice(0,BUILTIN_SPEC_MAX);
+}
+export async function saveBuiltInSpecs(slug:string,raw:unknown){
+ const p=storeProducts[slug];if(!p||!Array.isArray(raw)||raw.length>BUILTIN_SPEC_MAX*2)throw new Error("INVALID_SPECS");
+ const specs=cleanSpecList(raw),priceMad=Number(p.price.replace(/[^0-9]/g,""))||1;
+ await catalogSchema();
+ await db().query("INSERT INTO lhawta_catalog_overrides(slug,price_mad,stock,enabled,variants,specs) VALUES($1,$2,0,true,'[]'::jsonb,$3::jsonb) ON CONFLICT(slug) DO UPDATE SET specs=EXCLUDED.specs,updated_at=now()",[slug,priceMad,specs?JSON.stringify(specs):null]);
+}
+export async function findBuiltInSpecs(slug:string):Promise<string[]|null>{
+ await catalogSchema();
+ const rows=await db().query("SELECT specs FROM lhawta_catalog_overrides WHERE slug=$1 LIMIT 1",[slug]) as Array<{specs:unknown}>;
+ return cleanSpecList(rows[0]?.specs);
 }
 // Images chosen in the admin for a built-in product: https links (uploaded files) or a reference to one of the original manufacturer images.
 const ORIGINAL_IMAGE_RE=/^\/api\/product-image\/([a-z0-9-]+)\?view=([0-3])&source=original$/;

@@ -16,13 +16,23 @@ const SPEC_TEMPLATES:Record<string,{label:string;hint:string}[]>={
  informatique:[["Écran","15,6″ Full HD IPS"],["Processeur","Intel Core i7"],["Mémoire RAM","16 Go"],["Stockage","512 Go SSD"],["Carte graphique","RTX 4060"],["Système","Windows 11"]].map(([label,hint])=>({label,hint})),
  accessoires:[["Type","Chargeur rapide"],["Compatibilité","iPhone et Android"],["Puissance","65 W"],["Connectique","USB-C"],["Matière","Silicone"],["Contenu","1 produit + câble"]].map(([label,hint])=>({label,hint})),
 };
-const MAX_SPEC_ROWS=8;
+const MAX_SPEC_ROWS=8,BUILTIN_SPEC_MAX=24;
 const templateRows=(slug:string):SpecRow[]=>(SPEC_TEMPLATES[slug]||SPEC_TEMPLATES.smartphones).map(t=>({label:t.label,value:""}));
 const hintFor=(slug:string,label:string)=>(SPEC_TEMPLATES[slug]||[]).find(t=>t.label===label)?.hint||"Valeur";
-function rowsFromSpecs(specs:string[]|undefined,slug:string):SpecRow[]{
+function rowsFromSpecs(specs:string[]|undefined,slug:string,max=MAX_SPEC_ROWS):SpecRow[]{
  const list=(specs||[]).map(x=>x.trim()).filter(Boolean);
  if(!list.length)return templateRows(slug);
- return list.slice(0,MAX_SPEC_ROWS).map(line=>{const at=line.indexOf(" : ");return at>0?{label:line.slice(0,at),value:line.slice(at+3)}:{label:"",value:line}});
+ return list.slice(0,max).map(line=>{const at=line.indexOf(" : ");return at>0?{label:line.slice(0,at),value:line.slice(at+3)}:{label:"",value:line}});
+}
+function SpecRowsEditor({rows,setRows,slug,max,resetLabel,onReset,labelId}:{rows:SpecRow[];setRows:(fn:(rows:SpecRow[])=>SpecRow[])=>void;slug:string;max:number;resetLabel:string;onReset:()=>void;labelId:string}){
+ return <>
+  <div className={styles.specRows} role="group" aria-labelledby={labelId}>{rows.map((row,i)=><div className={styles.specRow} key={i}>
+   <input className={styles.specName} aria-label={"Titre de la ligne "+(i+1)} maxLength={30} placeholder="Titre" value={row.label} onChange={e=>setRows(list=>list.map((r,j)=>j===i?{...r,label:e.target.value}:r))}/>
+   <input className={styles.specValue} aria-label={"Valeur de la ligne "+(i+1)} maxLength={65} placeholder={"Ex. "+hintFor(slug,row.label)} value={row.value} onChange={e=>setRows(list=>list.map((r,j)=>j===i?{...r,value:e.target.value}:r))}/>
+   <button type="button" className={styles.imageIconButton} aria-label={"Retirer la ligne "+(i+1)} title="Retirer la ligne" onClick={()=>setRows(list=>list.filter((_,j)=>j!==i))}><X size={15}/></button>
+  </div>)}</div>
+  <div className={styles.specsActions}><button type="button" className={styles.secondaryButton} disabled={rows.length>=max} onClick={()=>setRows(list=>[...list,{label:"",value:""}])}><Plus size={15}/>Ajouter une ligne</button><button type="button" className={styles.secondaryButton} onClick={onReset}>{resetLabel}</button><span>{rows.length}/{max} lignes</span></div>
+ </>;
 }
 function specsFromRows(rows:SpecRow[]){return rows.map(r=>({label:r.label.trim(),value:r.value.trim()})).filter(r=>r.value).map(r=>(r.label?r.label+" : "+r.value:r.value).slice(0,100))}
 type Base={slug:string;name:string;price:string};
@@ -30,7 +40,7 @@ type Custom={productSlug:string;categorySlug:string;categoryTitle:string;brand:s
 type Trashed={slug:string;brand:string;name:string;image:string;deletedAt:string};
 type Entry={slug:string;priceMad:number;stock:number;enabled:boolean;variants:DraftVariant[]};
 type DraftVariant={storage:string;color:string;priceMad:string;compareAtPriceMad:string;stock:string};
-type Managed={slug:string;name:string;brand:string;category:string;image:string;price:string;oldPrice?:string;variants:{storage:string;color:string;priceMad:number;compareAtPriceMad:number|null;stock:number}[];enabled:boolean;images:string[];originalImages:string[]};
+type Managed={slug:string;name:string;brand:string;category:string;image:string;price:string;oldPrice?:string;variants:{storage:string;color:string;priceMad:number;compareAtPriceMad:number|null;stock:number}[];enabled:boolean;images:string[];originalImages:string[];specs:string[]|null;originalSpecs:string[]};
 type PhotoEdit={slug:string;images:string[];removed:string[]};
 const fullName=(brand:string,name:string)=>name.toLowerCase().startsWith(brand.toLowerCase())?name:brand+" "+name;
 const money=(v:string)=>Number(v.replace(/[^0-9]/g,""))||0;
@@ -55,6 +65,7 @@ export default function CatalogAdminClient(){
   return()=>{window.removeEventListener("keydown",onKey);document.body.style.overflow=previous};
  },[formOpen,confirm]);
  function openNew(){if(editingSlug)cancelEdit();setFormOpen(true);window.setTimeout(()=>document.getElementById("product-name")?.focus(),80)}
+ const [specEdit,setSpecEdit]=useState<{slug:string;rows:SpecRow[]}|null>(null);
  const [photoEdit,setPhotoEdit]=useState<PhotoEdit|null>(null),photoInputRef=useRef<HTMLInputElement>(null);
  function startPhotos(p:Managed){setPhotoEdit({slug:p.slug,images:p.images.length?p.images:p.originalImages,removed:[]})}
  function photoChange(fn:(s:PhotoEdit)=>PhotoEdit){setPhotoEdit(current=>current?fn(current):current)}
@@ -81,6 +92,9 @@ export default function CatalogAdminClient(){
   }catch(error){setNotice(error instanceof Error?error.message:"Échec du téléversement. Vérifiez votre connexion puis réessayez.")}
   finally{setUploadingImages(false)}
  }
+function startSpecs(p:Managed){setSpecEdit({slug:p.slug,rows:rowsFromSpecs(p.specs||p.originalSpecs,"",BUILTIN_SPEC_MAX)})}
+ function specRowsChange(fn:(rows:SpecRow[])=>SpecRow[]){setSpecEdit(current=>current?{...current,rows:fn(current.rows)}:current)}
+ async function saveSpecs(p:Managed){if(!specEdit)return;const lines=specsFromRows(specEdit.rows);const same=lines.length===p.originalSpecs.length&&lines.every((l,i)=>l===p.originalSpecs[i]);setBusy(true);setNotice("");try{const r=await fetch("/api/catalog-management",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({kind:"builtin-specs",slug:p.slug,specs:same?[]:lines})});const d=await r.json();if(!r.ok)throw Error(d.error||"Enregistrement des caractéristiques impossible.");setSpecEdit(null);setNotice(lines.length&&!same?"Caractéristiques enregistrées. Elles apparaissent sur la fiche produit.":"Fiche d’origine rétablie.");await load()}catch(e){setNotice(e instanceof Error?e.message:"Erreur")}finally{setBusy(false)}}
  async function postPhotos(slug:string,images:string[],successMessage:string){setBusy(true);setNotice("");try{const r=await fetch("/api/catalog-management",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({kind:"builtin-images",slug,images})});const d=await r.json();if(!r.ok)throw Error(d.error||"Enregistrement des photos impossible.");setPhotoEdit(null);setNotice(successMessage);await load()}catch(e){setNotice(e instanceof Error?e.message:"Erreur")}finally{setBusy(false)}}
  function savePhotos(p:Managed){if(!photoEdit)return;if(!photoEdit.images.length){setNotice("Gardez au moins une photo, ou utilisez « Photos d’origine ».");return}const sameAsOriginal=photoEdit.images.length===p.originalImages.length&&photoEdit.images.every((url,i)=>url===p.originalImages[i]);void postPhotos(p.slug,sameAsOriginal?[]:photoEdit.images,"Photos enregistrées. Elles apparaissent sur le site dans quelques instants.")}
  function resetPhotos(p:Managed){setConfirm({title:"Revenir aux photos d’origine ?",name:fullName(p.brand,p.name),message:"Vos photos ne seront plus affichées sur le site : les photos officielles du fabricant reviennent. Vos fichiers restent stockés, vous pourrez les ajouter de nouveau.",confirmLabel:"Photos d’origine",onConfirm:()=>void postPhotos(p.slug,[],"Photos d’origine rétablies.")})}
@@ -195,12 +209,7 @@ export default function CatalogAdminClient(){
  <div className={styles.field+" "+styles.wide}>
   <span className={styles.specsLabel} id="product-specs-label">Caractéristiques</span>
   <p className={styles.specsHelp}>Remplissez les lignes utiles, laissez les autres vides : elles ne sont pas publiées. Le titre et la valeur s’affichent ensemble sur la fiche, par exemple « Écran : AMOLED 120 Hz ».</p>
-  <div className={styles.specRows} role="group" aria-labelledby="product-specs-label">{specRows.map((row,i)=><div className={styles.specRow} key={i}>
-   <input className={styles.specName} aria-label={"Titre de la ligne "+(i+1)} maxLength={30} placeholder="Titre" value={row.label} onChange={e=>setSpecRows(rows=>rows.map((r,j)=>j===i?{...r,label:e.target.value}:r))}/>
-   <input className={styles.specValue} aria-label={"Valeur de la ligne "+(i+1)} maxLength={65} placeholder={"Ex. "+hintFor(form.categorySlug,row.label)} value={row.value} onChange={e=>setSpecRows(rows=>rows.map((r,j)=>j===i?{...r,value:e.target.value}:r))}/>
-   <button type="button" className={styles.imageIconButton} aria-label={"Retirer la ligne "+(i+1)} title="Retirer la ligne" onClick={()=>setSpecRows(rows=>rows.filter((_,j)=>j!==i))}><X size={15}/></button>
-  </div>)}</div>
-  <div className={styles.specsActions}><button type="button" className={styles.secondaryButton} disabled={specRows.length>=MAX_SPEC_ROWS} onClick={()=>setSpecRows(rows=>[...rows,{label:"",value:""}])}><Plus size={15}/>Ajouter une ligne</button><button type="button" className={styles.secondaryButton} onClick={()=>setSpecRows(templateRows(form.categorySlug))}>Modèle de la catégorie</button><span>{specRows.length}/{MAX_SPEC_ROWS} lignes</span></div>
+  <SpecRowsEditor rows={specRows} setRows={setSpecRows} slug={form.categorySlug} max={MAX_SPEC_ROWS} resetLabel="Modèle de la catégorie" onReset={()=>setSpecRows(templateRows(form.categorySlug))} labelId="product-specs-label"/>
  </div>
  <div className={styles.variantsHead}><div><h3>Options et prix</h3><p>Chaque combinaison peut avoir son propre prix et son stock.</p></div><button className={styles.secondaryButton} type="button" onClick={()=>setVariants(v=>[...v,emptyVariant()])}>+ Ajouter une option</button></div>
  <div className={styles.variantList}>{variants.map((v,i)=><div className={styles.variantRow} key={i}>
@@ -225,13 +234,18 @@ export default function CatalogAdminClient(){
  <section className={styles.listSection}><div className={styles.listHeading}><div><h2>Produits déjà intégrés <small>{managed.filter(p=>p.enabled).length}</small></h2><p>Modifiez les combinaisons, ajoutez des couleurs ou stockages, puis définissez prix, promotions et stock pour chaque option.</p></div></div>
  <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple hidden onChange={handlePhotoSelect}/>
  <div className={styles.builtInList}>{managed.filter(p=>p.enabled).map(p=>{const entry=entries[p.slug];if(!entry)return null;const editing=photoEdit?.slug===p.slug?photoEdit:null;return <article key={p.slug} className={styles.builtInEditor} data-tone="live">
-  <div className={styles.builtInTop}><div className={styles.builtInIdentity}><img className={styles.builtInThumb} src={p.images[0]||p.originalImages[0]} alt="" width="56" height="56"/><div><strong>{fullName(p.brand,p.name)}</strong><span>{p.category}, {p.variants.length} options, {p.images.length?p.images.length+" photo"+(p.images.length>1?"s":"")+" personnalisée"+(p.images.length>1?"s":""):"photos d’origine"}</span></div></div><div className={styles.builtInTopActions}><button type="button" className={styles.secondaryButton} disabled={busy||uploadingImages} onClick={()=>editing?setPhotoEdit(null):startPhotos(p)}><ImagePlus size={16}/>{editing?"Fermer les photos":"Photos"}</button><label className={styles.toggle}>Visible sur le site<input type="checkbox" checked={entry.enabled} onChange={e=>setEntries({...entries,[p.slug]:{...entry,enabled:e.target.checked}})}/></label></div></div>
+  <div className={styles.builtInTop}><div className={styles.builtInIdentity}><img className={styles.builtInThumb} src={p.images[0]||p.originalImages[0]} alt="" width="56" height="56"/><div><strong>{fullName(p.brand,p.name)}</strong><span>{p.category}, {p.variants.length} options, {p.images.length?p.images.length+" photo"+(p.images.length>1?"s":"")+" personnalisée"+(p.images.length>1?"s":""):"photos d’origine"}</span></div></div><div className={styles.builtInTopActions}><button type="button" className={styles.secondaryButton} disabled={busy||uploadingImages} onClick={()=>editing?setPhotoEdit(null):startPhotos(p)}><ImagePlus size={16}/>{editing?"Fermer les photos":"Photos"}</button><button type="button" className={styles.secondaryButton} disabled={busy} onClick={()=>specEdit?.slug===p.slug?setSpecEdit(null):startSpecs(p)}>{specEdit?.slug===p.slug?"Fermer les caractéristiques":"Caractéristiques"}</button><label className={styles.toggle}>Visible sur le site<input type="checkbox" checked={entry.enabled} onChange={e=>setEntries({...entries,[p.slug]:{...entry,enabled:e.target.checked}})}/></label></div></div>
   {editing&&<div className={styles.photoPanel}>
    <div className={styles.photoPanelHead}><strong>Photos du produit</strong><span>La première photo est l’image principale. 8 photos maximum, JPG, PNG, WEBP ou AVIF, 10 Mo par image. Qualité d’origine conservée.</span></div>
    <div className={styles.imageUploadActions}><button className={styles.secondaryButton} type="button" disabled={busy||uploadingImages||editing.images.length>=8} onClick={()=>photoInputRef.current?.click()}><ImagePlus size={16}/>{uploadingImages?"Téléversement…":"Ajouter des photos depuis le PC"}</button>{p.images.length>0&&<button className={styles.secondaryButton} type="button" disabled={busy||uploadingImages} onClick={()=>resetPhotos(p)}>Photos d’origine</button>}</div>
    {editing.images.length>0?<div className={styles.imageGrid}>{editing.images.map((url,index)=><article className={styles.imageItem} key={url}><img src={url} alt={"Photo "+(index+1)}/><div className={styles.imageItemActions}><button type="button" className={index===0?styles.mainImageButton:styles.setMainButton} disabled={busy||uploadingImages||index===0} onClick={()=>photoMain(index)}>{index===0?"Image principale":"Définir principale"}</button><button type="button" className={styles.imageIconButton} aria-label="Déplacer vers le haut" title="Déplacer vers le haut" disabled={busy||uploadingImages||index===0} onClick={()=>photoMove(index,-1)}><ArrowUp size={15}/></button><button type="button" className={styles.imageIconButton} aria-label="Déplacer vers le bas" title="Déplacer vers le bas" disabled={busy||uploadingImages||index===editing.images.length-1} onClick={()=>photoMove(index,1)}><ArrowDown size={15}/></button><button type="button" className={styles.imageIconButton+" "+styles.deleteImageButton} aria-label="Retirer la photo" title="Retirer la photo" disabled={busy||uploadingImages} onClick={()=>photoRemove(index)}><Trash2 size={15}/></button></div></article>)}</div>:<p className={styles.imageEmpty}>Aucune photo. Ajoutez-en une, restaurez une photo retirée ou revenez aux photos d’origine.</p>}
    {editing.removed.length>0&&<div className={styles.removedImages}><strong>Photos retirées ({editing.removed.length})</strong><span>Restaurez-les tant que vous n’avez pas enregistré ou fermé ce panneau.</span><div className={styles.removedGrid}>{editing.removed.map((url,index)=><article className={styles.removedItem} key={url}><img src={url} alt={"Photo retirée "+(index+1)}/><button type="button" className={styles.restoreButton} disabled={busy||uploadingImages} onClick={()=>photoRestore(url)}>Restaurer</button></article>)}</div></div>}
    <div className={styles.builtInActions}><button type="button" className={styles.primaryButton} disabled={busy||uploadingImages} onClick={()=>savePhotos(p)}>Enregistrer les photos</button><button type="button" className={styles.secondaryButton} disabled={busy||uploadingImages} onClick={()=>setPhotoEdit(null)}>Annuler</button></div>
+  </div>}
+  {specEdit?.slug===p.slug&&<div className={styles.photoPanel}>
+   <div className={styles.photoPanelHead}><strong id={"specs-label-"+p.slug}>Caractéristiques du produit</strong><span>Titre et valeur s’affichent ensemble sur la fiche, par exemple « Écran : AMOLED 120 Hz ». Les lignes sans valeur ne sont pas publiées. {p.specs?"Vous utilisez votre propre liste.":"La fiche d’origine est affichée."}</span></div>
+   <SpecRowsEditor rows={specEdit.rows} setRows={specRowsChange} slug="" max={BUILTIN_SPEC_MAX} resetLabel="Fiche d’origine" onReset={()=>setSpecEdit({slug:p.slug,rows:rowsFromSpecs(p.originalSpecs,"",BUILTIN_SPEC_MAX)})} labelId={"specs-label-"+p.slug}/>
+   <div className={styles.builtInActions}><button type="button" className={styles.primaryButton} disabled={busy} onClick={()=>void saveSpecs(p)}>Enregistrer les caractéristiques</button><button type="button" className={styles.secondaryButton} disabled={busy} onClick={()=>setSpecEdit(null)}>Annuler</button></div>
   </div>}
   <div className={styles.existingVariants}>{entry.variants.map((v,i)=><div key={i} className={styles.existingVariantRow}>
    <label>Stockage / version<input value={v.storage} onChange={e=>{const variants=entry.variants.map((x,j)=>j===i?{...x,storage:e.target.value}:x);setEntries({...entries,[p.slug]:{...entry,variants}})}}/></label>

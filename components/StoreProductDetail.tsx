@@ -20,7 +20,12 @@ import { addToCart } from "@/lib/cart-client";
 import FavoriteButton from "@/components/FavoriteButton";
 import {formatMad} from "@/lib/format-mad";
 
-export default function StoreProductDetail({product}:{product:StoreProduct}){
+// Specs edited in the admin replace the original sheet: "Label : value" lines shown as one card.
+function overrideGroups(lines:string[]){
+  return [{title:"Caractéristiques",rows:lines.map(line=>{const at=line.indexOf(" : ");return at>0?{label:line.slice(0,at),value:line.slice(at+3)}:{label:"",value:line}})}];
+}
+
+export default function StoreProductDetail({product,specsOverride}:{product:StoreProduct;specsOverride?:string[]|null}){
   const router=useRouter();
   const [imageIndex,setImageIndex]=useState(0);
   const [variant,setVariant]=useState(product.variants[0]||"Standard");
@@ -167,12 +172,12 @@ export default function StoreProductDetail({product}:{product:StoreProduct}){
         </div>
 
         <div className="pdetail-spec-groups">
-          {product.specs.map(group=>(
+          {(specsOverride?.length?overrideGroups(specsOverride):product.specs).map(group=>(
             <article className="pdetail-spec-card" key={group.title}>
               <h3>{group.title}</h3>
               <div>
-                {group.rows.map(row=>(
-                  <p key={row.label}><span>{row.label}</span><strong>{row.value}</strong></p>
+                {group.rows.map((row,index)=>(
+                  <p key={index}>{row.label&&<span>{row.label}</span>}<strong>{row.value}</strong></p>
                 ))}
               </div>
             </article>

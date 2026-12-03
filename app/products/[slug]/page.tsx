@@ -5,7 +5,7 @@ import StoreProductDetail from "@/components/StoreProductDetail";
 import CatalogProductDetail from "@/components/CatalogProductDetail";
 import {featuredProductSlugs,getStoreProduct} from "@/lib/store-products";
 import {allCatalogProductSlugs,getCatalogProductBySlug} from "@/lib/category-catalogs";
-import {getCustomProductBySlug,findBuiltInImages} from "@/lib/catalog-admin";
+import {getCustomProductBySlug,findBuiltInImages,findBuiltInSpecs} from "@/lib/catalog-admin";
 
 export function generateStaticParams(){return [...new Set([...featuredProductSlugs,...allCatalogProductSlugs])].map(slug=>({slug}))}
 export const dynamicParams=true;
@@ -44,7 +44,7 @@ export async function generateMetadata({params}:{params:Promise<{slug:string}>})
 
 export default async function ProductPage({params}:{params:Promise<{slug:string}>}){
  const {slug}=await params;const storeProduct=getStoreProduct(slug);
- if(storeProduct)return <StoreProductDetail product={storeProduct}/>;
+ if(storeProduct){let specsOverride:string[]|null=null;try{specsOverride=await findBuiltInSpecs(slug)}catch{}return <StoreProductDetail product={storeProduct} specsOverride={specsOverride}/>}
  const catalogProduct=getCatalogProductBySlug(slug);
  if(catalogProduct)return <CatalogProductDetail product={catalogProduct}/>;
  const custom=await customProduct(slug);
