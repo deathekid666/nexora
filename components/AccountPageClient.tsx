@@ -25,6 +25,7 @@ import {
   writeCustomerProfile,
   type CustomerProfile,
 } from "@/lib/customer-profile";
+import {formatMad} from "@/lib/format-mad";
 
 type OrderStatus="NOUVEAU"|"CONFIRME"|"EXPEDIE"|"LIVRE"|"ANNULE";
 type CustomerOrder={
@@ -64,7 +65,7 @@ const statusSteps=[
 ] as const;
 
 function money(value:number){
-  return new Intl.NumberFormat("fr-MA").format(value)+" DH";
+  return formatMad(value);
 }
 
 function statusIndex(status:OrderStatus){

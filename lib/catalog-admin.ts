@@ -1,4 +1,5 @@
 import {neon} from "@neondatabase/serverless";
+import {formatMad} from "@/lib/format-mad";
 import {storeProducts} from "@/lib/store-products";
 import {catalogs,type AllCatalogProduct,type CatalogVariant} from "@/lib/category-catalogs";
 export type CatalogOverride={slug:string;priceMad:number;stock:number;enabled:boolean;updatedAt:string};
@@ -59,7 +60,7 @@ function parseBuiltInVariants(value:unknown):BuiltInVariant[]{
   return {storage,color,priceMad,compareAtPriceMad,stock};
  });
 }
-function moneyMad(value:number){return new Intl.NumberFormat("fr-MA").format(value)+" DH";}
+function moneyMad(value:number){return formatMad(value)}
 function defaultVariants(slug:string):BuiltInVariant[]{
  const p=storeProducts[slug],priceMad=Number(p.price.replace(/[^0-9]/g,""))||1,compareAt=Number(p.oldPrice?.replace(/[^0-9]/g,""))||null;
  return p.variants.flatMap(storage=>p.colors.map(color=>({storage,color,priceMad,compareAtPriceMad:compareAt&&compareAt>priceMad?compareAt:null,stock:0})));
@@ -120,7 +121,7 @@ export async function listCustomProducts():Promise<CustomCatalogProduct[]>{
   const priceMad=cheapest?.priceMad??Number(row.priceMad);
   const compareAt=cheapest?.compareAtPriceMad;
   const sale=typeof compareAt==="number"&&compareAt>priceMad;
-  const money=(v:number)=>new Intl.NumberFormat("fr-MA").format(v)+" DH";
+  const money=(v:number)=>moneyMad(v);
   return {brand:String(row.brand),name:String(row.name),image:images[0]||String(row.image),images,price:money(priceMad),old:sale?money(compareAt):undefined,rating:"Nouveau",specs:Array.isArray(row.specs)?row.specs as string[]:[],badge:row.badge?String(row.badge):sale?"Promo":undefined,stock:Number(row.stock)>0,variants,categorySlug,categoryTitle:category?.title||categorySlug,detailSlug:undefined,productSlug:String(row.slug),createdAt:String(row.createdAt),stockCount:Number(row.stock)} as CustomCatalogProduct;
  });
 }

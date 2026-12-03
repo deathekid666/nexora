@@ -18,6 +18,7 @@ import FavoriteButton from "@/components/FavoriteButton";
 import { ProductVisual } from "@/components/ProductVisual";
 import type { AllCatalogProduct } from "@/lib/category-catalogs";
 import { addToCart } from "@/lib/cart-client";
+import {formatMad} from "@/lib/format-mad";
 
 export default function CatalogProductDetail({product}:{product:AllCatalogProduct}){
   const router=useRouter();
@@ -28,7 +29,7 @@ export default function CatalogProductDetail({product}:{product:AllCatalogProduc
   const selectedImage=gallery[imageIndex]||gallery[0];
   const [selectedIndex,setSelectedIndex]=useState(0);
   const selected=options[selectedIndex];
-  const displayPrice=selected?new Intl.NumberFormat("fr-MA").format(selected.priceMad)+" DH":product.price;
+  const displayPrice=selected?formatMad(selected.priceMad):product.price;
   const compareAt=selected?.compareAtPriceMad;
   const discount=compareAt&&compareAt>selected.priceMad?Math.round((1-selected.priceMad/compareAt)*100):0;
   const favoriteSlug=product.detailSlug||("catalog:"+product.categorySlug+":"+product.brand+":"+product.name);
@@ -86,12 +87,12 @@ export default function CatalogProductDetail({product}:{product:AllCatalogProduc
 
           <div className="pdetail-price">
             <strong>{displayPrice}</strong>
-            {(selected&&compareAt&&compareAt>selected.priceMad?new Intl.NumberFormat("fr-MA").format(compareAt)+" DH":product.old)&&<del>{selected&&compareAt&&compareAt>selected.priceMad?new Intl.NumberFormat("fr-MA").format(compareAt)+" DH":product.old}</del>}
+            {(selected&&compareAt&&compareAt>selected.priceMad?formatMad(compareAt):product.old)&&<del>{selected&&compareAt&&compareAt>selected.priceMad?formatMad(compareAt):product.old}</del>}
             {discount>0&&<span className="catalog-sale-pill">-{discount}%</span>}
             <small>Prix actuellement affiché dans le catalogue LHAWTA.</small>
           </div>
 
-          {options.length>0&&<div className="catalog-variant-picker">\n            <label htmlFor="catalog-variant">Stockage et couleur</label>\n            <select id="catalog-variant" value={selectedIndex} onChange={e=>setSelectedIndex(Number(e.target.value))}>{options.map((v,index)=><option key={v.storage+"-"+v.color} value={index} disabled={v.stock<1}>{v.storage} · {v.color}{v.stock<1?" · Épuisé":""} — {new Intl.NumberFormat("fr-MA").format(v.priceMad)} DH</option>)}</select>\n            {selected&&<small>{selected.stock>0?selected.stock+" en stock":"Indisponible"}</small>}\n          </div>}\n\n          <div className="pdetail-highlight-grid">
+          {options.length>0&&<div className="catalog-variant-picker"><label htmlFor="catalog-variant">Stockage et couleur</label><select id="catalog-variant" value={selectedIndex} onChange={e=>setSelectedIndex(Number(e.target.value))}>{options.map((v,index)=><option key={v.storage+"-"+v.color} value={index} disabled={v.stock<1}>{v.storage} · {v.color}{v.stock<1?" · Épuisé":""} — {formatMad(v.priceMad)}</option>)}</select>{selected&&<small>{selected.stock>0?selected.stock+" en stock":"Indisponible"}</small>}</div>}<div className="pdetail-highlight-grid">
             {product.specs.slice(0,4).map((spec,index)=>(
               <div key={spec}><small>Caractéristique {index+1}</small><strong>{spec}</strong></div>
             ))}

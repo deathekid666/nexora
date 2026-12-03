@@ -18,6 +18,7 @@ import { ProductVisual } from "@/components/ProductVisual";
 import type { StoreProduct } from "@/lib/store-products";
 import { addToCart } from "@/lib/cart-client";
 import FavoriteButton from "@/components/FavoriteButton";
+import {formatMad} from "@/lib/format-mad";
 
 export default function StoreProductDetail({product}:{product:StoreProduct}){
   const router=useRouter();
@@ -31,8 +32,8 @@ export default function StoreProductDetail({product}:{product:StoreProduct}){
   const storageOptions=managed?.length?[...new Set(managed.map(v=>v.storage))]:product.variants;
   const colorOptions=managed?.length?[...new Set(managed.filter(v=>v.storage===variant).map(v=>v.color))]:product.colors;
   const selectedOption=managed?.find(v=>v.storage===variant&&v.color===color);
-  const optionPrice=selectedOption?new Intl.NumberFormat("fr-MA").format(selectedOption.priceMad)+" DH":product.price;
-  const optionCompareAt=selectedOption?.compareAtPriceMad?new Intl.NumberFormat("fr-MA").format(selectedOption.compareAtPriceMad)+" DH":product.oldPrice;
+  const optionPrice=selectedOption?formatMad(selectedOption.priceMad):product.price;
+  const optionCompareAt=selectedOption?.compareAtPriceMad?formatMad(selectedOption.compareAtPriceMad):product.oldPrice;
   useEffect(()=>{if(!managed?.length)return;const current=managed.find(v=>v.storage===variant&&v.color===color);if(!current){setVariant(managed[0].storage);setColor(managed[0].color)}},[managed,variant,color]);
   const selectedImage=gallery[imageIndex]||gallery[0];
 

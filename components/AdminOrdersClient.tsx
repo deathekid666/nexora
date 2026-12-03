@@ -17,6 +17,7 @@ import {
 import StoreHeader from "@/components/StoreHeader";
 import SiteMotion from "@/components/SiteMotion";
 import type { OrderStatus, SavedOrder } from "@/lib/order-db";
+import {formatMad} from "@/lib/format-mad";
 
 const STATUS_OPTIONS:Array<{value:"ALL"|OrderStatus;label:string}>=[
   {value:"ALL",label:"Tous les statuts"},
@@ -39,7 +40,7 @@ const STATUS_LABEL:Record<OrderStatus,string>={
 };
 
 function formatDh(value:number){
-  return new Intl.NumberFormat("fr-MA").format(value)+" DH";
+  return formatMad(value);
 }
 
 function dateTime(value:string){

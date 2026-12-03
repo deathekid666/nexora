@@ -9,6 +9,8 @@ export type CartItem={
   image:string;
 };
 
+import {formatMad} from "@/lib/format-mad";
+
 export const CART_KEY="lhawta-cart-v1";
 export const CART_EVENT="lhawta-cart-updated";
 
@@ -18,7 +20,7 @@ export function parsePrice(value:string){
 }
 
 export function formatDh(value:number){
-  return new Intl.NumberFormat("fr-MA").format(value)+" DH";
+  return formatMad(value);
 }
 
 export function readCart():CartItem[]{
