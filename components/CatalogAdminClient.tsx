@@ -5,6 +5,26 @@ import {upload} from "@vercel/blob/client";
 import {catalogs,type CatalogVariant} from "@/lib/category-catalogs";
 import StoreHeader from "@/components/StoreHeader";
 import styles from "@/app/admin/catalog/catalog-admin.module.css";
+type SpecRow={label:string;value:string};
+const SPEC_TEMPLATES:Record<string,{label:string;hint:string}[]>={
+ smartphones:[["Écran","6,7″ AMOLED 120 Hz"],["Processeur","Snapdragon 8 Gen 3"],["Mémoire RAM","12 Go"],["Appareil photo","200 MP + 12 MP + 10 MP"],["Batterie","5 000 mAh"],["Système","Android 15"],["Réseau","5G"]].map(([label,hint])=>({label,hint})),
+ tablettes:[["Écran","11″ LCD 120 Hz"],["Processeur","Snapdragon 8 Gen 3"],["Mémoire RAM","8 Go"],["Batterie","8 000 mAh"],["Système","Android 15"],["Connectivité","Wi-Fi 6 + 5G"]].map(([label,hint])=>({label,hint})),
+ "tv-home":[["Taille de l’écran","55″"],["Résolution","4K UHD"],["Technologie","QLED"],["Fréquence","120 Hz"],["Système","Google TV"],["Connectique","4 HDMI, 2 USB"]].map(([label,hint])=>({label,hint})),
+ gaming:[["Plateforme","PlayStation 5"],["Processeur","AMD Zen 2"],["Stockage","1 To SSD"],["Résolution","Jusqu’à 4K 120 Hz"],["Manettes","1 manette DualSense"],["Contenu","Console + câbles"]].map(([label,hint])=>({label,hint})),
+ audio:[["Type","Écouteurs sans fil"],["Réduction de bruit","Active (ANC)"],["Autonomie","30 h avec le boîtier"],["Connexion","Bluetooth 5.3"],["Charge","USB-C"],["Résistance","IPX4"]].map(([label,hint])=>({label,hint})),
+ wearables:[["Écran","1,9″ AMOLED"],["Autonomie","Jusqu’à 18 h"],["Capteurs","Cardio, SpO2, GPS"],["Résistance","5 ATM"],["Compatibilité","Android et iOS"],["Connexion","Bluetooth, Wi-Fi"]].map(([label,hint])=>({label,hint})),
+ informatique:[["Écran","15,6″ Full HD IPS"],["Processeur","Intel Core i7"],["Mémoire RAM","16 Go"],["Stockage","512 Go SSD"],["Carte graphique","RTX 4060"],["Système","Windows 11"]].map(([label,hint])=>({label,hint})),
+ accessoires:[["Type","Chargeur rapide"],["Compatibilité","iPhone et Android"],["Puissance","65 W"],["Connectique","USB-C"],["Matière","Silicone"],["Contenu","1 produit + câble"]].map(([label,hint])=>({label,hint})),
+};
+const MAX_SPEC_ROWS=8;
+const templateRows=(slug:string):SpecRow[]=>(SPEC_TEMPLATES[slug]||SPEC_TEMPLATES.smartphones).map(t=>({label:t.label,value:""}));
+const hintFor=(slug:string,label:string)=>(SPEC_TEMPLATES[slug]||[]).find(t=>t.label===label)?.hint||"Valeur";
+function rowsFromSpecs(specs:string[]|undefined,slug:string):SpecRow[]{
+ const list=(specs||[]).map(x=>x.trim()).filter(Boolean);
+ if(!list.length)return templateRows(slug);
+ return list.slice(0,MAX_SPEC_ROWS).map(line=>{const at=line.indexOf(" : ");return at>0?{label:line.slice(0,at),value:line.slice(at+3)}:{label:"",value:line}});
+}
+function specsFromRows(rows:SpecRow[]){return rows.map(r=>({label:r.label.trim(),value:r.value.trim()})).filter(r=>r.value).map(r=>(r.label?r.label+" : "+r.value:r.value).slice(0,100))}
 type Base={slug:string;name:string;price:string};
 type Custom={productSlug:string;categorySlug:string;categoryTitle:string;brand:string;name:string;price:string;image:string;images?:string[];specs?:string[];badge?:string;stockCount:number;variants:CatalogVariant[]};
 type Trashed={slug:string;brand:string;name:string;image:string;deletedAt:string};
@@ -21,7 +41,8 @@ export default function CatalogAdminClient(){
  const [confirm,setConfirm]=useState<{title:string;name:string;message:string;confirmLabel:string;onConfirm:()=>void}|null>(null);
  useEffect(()=>{if(!notice)return;const timer=window.setTimeout(()=>setNotice(""),7000);return()=>window.clearTimeout(timer)},[notice]);
  useEffect(()=>{if(!confirm)return;const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape")setConfirm(null)};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey)},[confirm]);
- const [form,setForm]=useState({name:"",brand:"",categorySlug:"smartphones",image:"",badge:"",specs:""});
+ const [form,setForm]=useState({name:"",brand:"",categorySlug:"smartphones",image:"",badge:""});
+ const [specRows,setSpecRows]=useState<SpecRow[]>(()=>templateRows("smartphones"));
  const [variants,setVariants]=useState<DraftVariant[]>([emptyVariant()]);
  const [images,setImages]=useState<string[]>([]),[uploadingImages,setUploadingImages]=useState(false);
  const imageInputRef=useRef<HTMLInputElement>(null),formRef=useRef<HTMLElement>(null);
@@ -63,23 +84,23 @@ export default function CatalogAdminClient(){
  async function postPhotos(slug:string,images:string[],successMessage:string){setBusy(true);setNotice("");try{const r=await fetch("/api/catalog-management",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({kind:"builtin-images",slug,images})});const d=await r.json();if(!r.ok)throw Error(d.error||"Enregistrement des photos impossible.");setPhotoEdit(null);setNotice(successMessage);await load()}catch(e){setNotice(e instanceof Error?e.message:"Erreur")}finally{setBusy(false)}}
  function savePhotos(p:Managed){if(!photoEdit)return;if(!photoEdit.images.length){setNotice("Gardez au moins une photo, ou utilisez « Photos d’origine ».");return}const sameAsOriginal=photoEdit.images.length===p.originalImages.length&&photoEdit.images.every((url,i)=>url===p.originalImages[i]);void postPhotos(p.slug,sameAsOriginal?[]:photoEdit.images,"Photos enregistrées. Elles apparaissent sur le site dans quelques instants.")}
  function resetPhotos(p:Managed){setConfirm({title:"Revenir aux photos d’origine ?",name:fullName(p.brand,p.name),message:"Vos photos ne seront plus affichées sur le site : les photos officielles du fabricant reviennent. Vos fichiers restent stockés, vous pourrez les ajouter de nouveau.",confirmLabel:"Photos d’origine",onConfirm:()=>void postPhotos(p.slug,[],"Photos d’origine rétablies.")})}
- const blankForm={name:"",brand:"",categorySlug:"smartphones",image:"",badge:"",specs:""};
+ const blankForm={name:"",brand:"",categorySlug:"smartphones",image:"",badge:""};
  function startEdit(p:Custom){
   const imgs=p.images&&p.images.length?p.images:[p.image];
   setEditingSlug(p.productSlug);setRemovedImages([]);setImages(imgs);
-  setForm({name:p.name,brand:p.brand,categorySlug:p.categorySlug,image:imgs[0]||"",badge:p.badge&&p.badge!=="Promo"?p.badge:"",specs:(p.specs||[]).join("\n")});
+  setForm({name:p.name,brand:p.brand,categorySlug:p.categorySlug,image:imgs[0]||"",badge:p.badge&&p.badge!=="Promo"?p.badge:"",});setSpecRows(rowsFromSpecs(p.specs,p.categorySlug));
   setVariants(p.variants.length?p.variants.map(v=>({storage:v.storage,color:v.color,priceMad:String(v.priceMad),compareAtPriceMad:v.compareAtPriceMad?String(v.compareAtPriceMad):"",stock:String(v.stock)})):[emptyVariant()]);
   setNotice("");setFormOpen(true);
  }
  function startDuplicate(p:Custom){
   const imgs=p.images&&p.images.length?p.images:[p.image];
   setEditingSlug(null);setRemovedImages([]);setImages(imgs);
-  setForm({name:"",brand:p.brand,categorySlug:p.categorySlug,image:imgs[0]||"",badge:p.badge&&p.badge!=="Promo"?p.badge:"",specs:(p.specs||[]).join("\n")});
+  setForm({name:"",brand:p.brand,categorySlug:p.categorySlug,image:imgs[0]||"",badge:p.badge&&p.badge!=="Promo"?p.badge:"",});setSpecRows(rowsFromSpecs(p.specs,p.categorySlug));
   setVariants(p.variants.length?p.variants.map(v=>({storage:v.storage,color:v.color,priceMad:String(v.priceMad),compareAtPriceMad:v.compareAtPriceMad?String(v.compareAtPriceMad):"",stock:"0"})):[emptyVariant()]);
   setNotice("Copie prête : donnez-lui un nouveau nom, vérifiez les prix et les stocks, puis publiez.");
   setFormOpen(true);window.setTimeout(()=>document.getElementById("product-name")?.focus(),80);
  }
- function cancelEdit(){setEditingSlug(null);setRemovedImages([]);setForm(blankForm);setImages([]);setVariants([emptyVariant()]);setNotice("");setFormOpen(false)}
+ function cancelEdit(){setEditingSlug(null);setRemovedImages([]);setForm(blankForm);setSpecRows(templateRows(blankForm.categorySlug));setImages([]);setVariants([emptyVariant()]);setNotice("");setFormOpen(false)}
  function restoreImage(url:string){
   if(images.length>=8){setNotice("Vous pouvez avoir jusqu’à 8 images par produit. Retirez-en une avant de restaurer.");return;}
   const next=[...images,url];setImages(next);setForm(current=>({...current,image:next[0]||""}));setRemovedImages(list=>list.filter(item=>item!==url));
@@ -123,9 +144,9 @@ export default function CatalogAdminClient(){
   if(gone)setRemovedImages(list=>list.includes(gone)?list:[...list,gone]);
  }
  async function save(e:FormEvent){e.preventDefault();if(!images.length){setNotice("Ajoutez au moins une image avant de publier.");return;}setBusy(true);setNotice("");try{
-  const r=await fetch("/api/catalog-management",{method:editingSlug?"PATCH":"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...form,...(editingSlug?{kind:"custom",slug:editingSlug}:{}),image:images[0],images,variants:variants.map(v=>({storage:v.storage,color:v.color,priceMad:Number(v.priceMad),compareAtPriceMad:v.compareAtPriceMad?Number(v.compareAtPriceMad):null,stock:Number(v.stock)})),specs:form.specs.split("\n").map(s=>s.trim()).filter(Boolean)})});
+  const r=await fetch("/api/catalog-management",{method:editingSlug?"PATCH":"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...form,...(editingSlug?{kind:"custom",slug:editingSlug}:{}),image:images[0],images,variants:variants.map(v=>({storage:v.storage,color:v.color,priceMad:Number(v.priceMad),compareAtPriceMad:v.compareAtPriceMad?Number(v.compareAtPriceMad):null,stock:Number(v.stock)})),specs:specsFromRows(specRows)})});
   const d=await r.json();if(!r.ok)throw Error(d.error||(editingSlug?"Modification impossible.":"Création impossible."));
-  setNotice(editingSlug?"Modifications enregistrées. Le produit est à jour sur le site.":"Produit publié sur le site.");setFormOpen(false);setEditingSlug(null);setRemovedImages([]);setForm({...form,name:"",brand:"",image:"",badge:"",specs:""});setImages([]);setVariants([emptyVariant()]);
+  setNotice(editingSlug?"Modifications enregistrées. Le produit est à jour sur le site.":"Produit publié sur le site.");setFormOpen(false);setEditingSlug(null);setRemovedImages([]);setForm({...form,name:"",brand:"",image:"",badge:""});setSpecRows(templateRows(form.categorySlug));setImages([]);setVariants([emptyVariant()]);
   await load();
  }catch(e){setNotice(e instanceof Error?e.message:"Erreur")}finally{setBusy(false)}}
  function remove(slug:string,name:string){setConfirm({title:"Mettre ce produit à la corbeille ?",name,message:"Il disparaîtra du site tout de suite. Vous pourrez le restaurer depuis la corbeille pendant 30 jours.",confirmLabel:"Mettre à la corbeille",onConfirm:()=>void performRemove(slug)})}
@@ -161,7 +182,7 @@ export default function CatalogAdminClient(){
  <form onSubmit={save} className={styles.form}>
  <div className={styles.field}><label htmlFor="product-name">Nom du produit</label><input id="product-name" required minLength={2} maxLength={120} placeholder="Ex. Galaxy S26 Ultra" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></div>
  <div className={styles.field}><label htmlFor="product-brand">Marque</label><input id="product-brand" required maxLength={80} placeholder="Samsung" value={form.brand} onChange={e=>setForm({...form,brand:e.target.value})}/></div>
- <div className={styles.field}><label htmlFor="product-category">Catégorie</label><select id="product-category" value={form.categorySlug} onChange={e=>setForm({...form,categorySlug:e.target.value})}>{Object.entries(catalogs).map(([slug,c])=><option key={slug} value={slug}>{c.title}</option>)}</select></div>
+ <div className={styles.field}><label htmlFor="product-category">Catégorie</label><select id="product-category" value={form.categorySlug} onChange={e=>{const slug=e.target.value;setForm({...form,categorySlug:slug});setSpecRows(rows=>rows.every(r=>!r.value.trim())?templateRows(slug):rows)}}>{Object.entries(catalogs).map(([slug,c])=><option key={slug} value={slug}>{c.title}</option>)}</select></div>
  <div className={styles.field+" "+styles.wide}>
   <label htmlFor="product-images">Images du produit (8 maximum)</label>
   <input ref={imageInputRef} id="product-images" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple hidden onChange={handleImageSelect}/>
@@ -171,7 +192,16 @@ export default function CatalogAdminClient(){
   {images.length===0&&<p className={styles.imageEmpty}>Aucune image jointe. Ajoutez au moins une image pour publier le produit.</p>}
  </div>
  <div className={styles.field}><label htmlFor="product-badge">Badge (facultatif)</label><input id="product-badge" maxLength={40} placeholder="Nouveau, Promo…" value={form.badge} onChange={e=>setForm({...form,badge:e.target.value})}/></div>
- <div className={styles.field+" "+styles.wide}><label htmlFor="product-specs">Caractéristiques (une par ligne)</label><textarea id="product-specs" rows={3} placeholder={"Écran AMOLED\n256 Go de stockage"} value={form.specs} onChange={e=>setForm({...form,specs:e.target.value})}/></div>
+ <div className={styles.field+" "+styles.wide}>
+  <span className={styles.specsLabel} id="product-specs-label">Caractéristiques</span>
+  <p className={styles.specsHelp}>Remplissez les lignes utiles, laissez les autres vides : elles ne sont pas publiées. Le titre et la valeur s’affichent ensemble sur la fiche, par exemple « Écran : AMOLED 120 Hz ».</p>
+  <div className={styles.specRows} role="group" aria-labelledby="product-specs-label">{specRows.map((row,i)=><div className={styles.specRow} key={i}>
+   <input className={styles.specName} aria-label={"Titre de la ligne "+(i+1)} maxLength={30} placeholder="Titre" value={row.label} onChange={e=>setSpecRows(rows=>rows.map((r,j)=>j===i?{...r,label:e.target.value}:r))}/>
+   <input className={styles.specValue} aria-label={"Valeur de la ligne "+(i+1)} maxLength={65} placeholder={"Ex. "+hintFor(form.categorySlug,row.label)} value={row.value} onChange={e=>setSpecRows(rows=>rows.map((r,j)=>j===i?{...r,value:e.target.value}:r))}/>
+   <button type="button" className={styles.imageIconButton} aria-label={"Retirer la ligne "+(i+1)} title="Retirer la ligne" onClick={()=>setSpecRows(rows=>rows.filter((_,j)=>j!==i))}><X size={15}/></button>
+  </div>)}</div>
+  <div className={styles.specsActions}><button type="button" className={styles.secondaryButton} disabled={specRows.length>=MAX_SPEC_ROWS} onClick={()=>setSpecRows(rows=>[...rows,{label:"",value:""}])}><Plus size={15}/>Ajouter une ligne</button><button type="button" className={styles.secondaryButton} onClick={()=>setSpecRows(templateRows(form.categorySlug))}>Modèle de la catégorie</button><span>{specRows.length}/{MAX_SPEC_ROWS} lignes</span></div>
+ </div>
  <div className={styles.variantsHead}><div><h3>Options et prix</h3><p>Chaque combinaison peut avoir son propre prix et son stock.</p></div><button className={styles.secondaryButton} type="button" onClick={()=>setVariants(v=>[...v,emptyVariant()])}>+ Ajouter une option</button></div>
  <div className={styles.variantList}>{variants.map((v,i)=><div className={styles.variantRow} key={i}>
  <div className={styles.field}><label>Stockage / taille</label><input required maxLength={50} placeholder="256 Go" value={v.storage} onChange={e=>setVariant(i,"storage",e.target.value)}/></div>

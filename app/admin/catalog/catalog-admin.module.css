@@ -228,3 +228,13 @@
 }
 @media (max-width:380px){.imageGrid{grid-template-columns:1fr}.imageItem>img{height:160px}}
 @media (prefers-reduced-motion:reduce){.drawerBackdrop,.drawer,.dialogBackdrop,.dialog,.toast{animation:none}}
+
+.specsLabel{color:var(--ink-2);font-size:13.5px;font-weight:600}
+.specsHelp{margin:0;color:var(--ink-3,#5b6b80);font-size:13px;line-height:1.45}
+.specRows{display:grid;gap:8px}
+.specRow{display:grid;grid-template-columns:minmax(110px,32%) 1fr 32px;gap:8px;align-items:center}
+.specRow input{min-height:42px}
+.specName{font-weight:600}
+.specsActions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.specsActions span{margin-left:auto;color:var(--ink-3,#5b6b80);font-size:12.5px}
+@media (max-width:560px){.specRow{grid-template-columns:1fr 32px}.specRow .specName{grid-column:1/2}.specRow .specValue{grid-column:1/2}.specRow button{grid-column:2;grid-row:1/3}}
