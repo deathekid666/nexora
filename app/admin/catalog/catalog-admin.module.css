@@ -242,3 +242,19 @@
 .photoPanel .specRow input:focus{outline:none;border-color:var(--signal);box-shadow:0 0 0 3px rgba(8,108,255,.18)}
 .photoPanel .specRows{margin-top:12px}
 .photoPanel .specsActions{margin:12px 0}
+
+.promoBox{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;padding:10px 12px;border-left:4px solid var(--line-strong);background:#f5f7fa;border-radius:0 5px 5px 0}
+.promoBox label{display:grid;gap:4px;color:var(--ink-2);font-size:12.5px;font-weight:600}
+.promoBox input{width:130px;min-height:38px;padding:6px 10px;border:1.5px solid var(--line-strong);border-radius:5px;background:#fff;color:var(--ink);font:inherit;font-size:14px}
+.promoBox input:disabled{background:#eceff3;cursor:not-allowed}
+.promoBox input:focus{outline:none;border-color:var(--signal);box-shadow:0 0 0 3px rgba(8,108,255,.18)}
+.promoBox p{flex:1 1 220px;margin:0;font-size:13.5px;line-height:1.4;color:var(--ink-2)}
+.promoBox[data-tone=on]{border-left-color:var(--signal);background:#eef4ff}
+.promoBox[data-tone=on] p{color:var(--ink);font-weight:600}
+.promoBox[data-tone=soon]{border-left-color:var(--low);background:#fff7e8}
+.promoBox[data-tone=bad]{border-left-color:var(--out);background:#fdf0f0}
+.promoBox[data-tone=bad] p{color:#a42a2a;font-weight:600}
+.headingActions{display:flex;flex-wrap:wrap;gap:8px}
+.filterChip{min-height:44px;padding:0 14px;border:1.5px solid var(--line-strong);border-radius:5px;background:#fff;color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.filterChip[aria-pressed=true]{background:var(--signal);border-color:var(--signal);color:#fff}
+.statusList li[data-tone=promo] a::before{background:#5aa8ff}

@@ -12,6 +12,10 @@ import SiteMotion from "@/components/SiteMotion";
 import FavoriteButton from "@/components/FavoriteButton";
 import { ProductVisual } from "@/components/ProductVisual";
 import { allCatalogProducts } from "@/lib/category-catalogs";
+import {listCustomProducts,listDisabledBuiltInSlugs,listManagedBuiltIns} from "@/lib/catalog-admin";
+
+// Prices come from the database (promotions can start or end by date), so the page is never frozen at build time.
+export const dynamic="force-dynamic";
 
 function moneyToNumber(value:string){
   return Number(value.replace(/[^0-9]/g,""))||0;
@@ -29,8 +33,14 @@ function formatDh(value:number){
   return new Intl.NumberFormat("fr-MA").format(value)+" DH";
 }
 
-export default function PromotionsPage(){
-  const promotions=allCatalogProducts
+export default async function PromotionsPage(){
+  let custom:Awaited<ReturnType<typeof listCustomProducts>>=[],disabled:string[]=[],managed:Awaited<ReturnType<typeof listManagedBuiltIns>>=[];
+  try{[custom,disabled,managed]=await Promise.all([listCustomProducts(),listDisabledBuiltInSlugs(),listManagedBuiltIns()])}catch{}
+  const managedBySlug=new Map(managed.filter(item=>item.customized).map(item=>[item.slug,item]));
+  const builtIns=allCatalogProducts
+    .filter(product=>!disabled.includes(product.detailSlug||product.productSlug))
+    .map(product=>{const own=product.detailSlug?managedBySlug.get(product.detailSlug):undefined;return own?{...product,price:own.price,old:own.oldPrice}:product});
+  const promotions=[...custom,...builtIns]
     .filter(product=>product.old&&moneyToNumber(product.old)>moneyToNumber(product.price))
     .map(product=>({
       ...product,

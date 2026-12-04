@@ -19,6 +19,7 @@ import type { StoreProduct } from "@/lib/store-products";
 import { addToCart } from "@/lib/cart-client";
 import FavoriteButton from "@/components/FavoriteButton";
 import {formatMad} from "@/lib/format-mad";
+import {discountPercent,formatPromoDate} from "@/lib/promo";
 
 // Specs edited in the admin replace the original sheet: "Label : value" lines shown as one card.
 function overrideGroups(lines:string[]){
@@ -30,7 +31,7 @@ export default function StoreProductDetail({product,specsOverride}:{product:Stor
   const [imageIndex,setImageIndex]=useState(0);
   const [variant,setVariant]=useState(product.variants[0]||"Standard");
   const [color,setColor]=useState(product.colors[0]||"Standard");
-  const [managed,setManaged]=useState<{storage:string;color:string;priceMad:number;compareAtPriceMad:number|null;stock:number}[]|null>(null);
+  const [managed,setManaged]=useState<{storage:string;color:string;priceMad:number;compareAtPriceMad:number|null;stock:number;promoEnd?:string|null}[]|null>(null);
   const [adminImages,setAdminImages]=useState<string[]>([]);
   useEffect(()=>{let live=true;fetch("/api/catalog-options?slug="+encodeURIComponent(product.slug),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(!live||!d)return;if(d.variants?.length)setManaged(d.variants);if(Array.isArray(d.images)&&d.images.length){setAdminImages(d.images);setImageIndex(0)}}).catch(()=>{});return()=>{live=false}},[product.slug]);
   const gallery=adminImages.length?adminImages:product.gallery;
@@ -41,6 +42,7 @@ export default function StoreProductDetail({product,specsOverride}:{product:Stor
   const optionCompareAt=selectedOption?.compareAtPriceMad?formatMad(selectedOption.compareAtPriceMad):product.oldPrice;
   useEffect(()=>{if(!managed?.length)return;const current=managed.find(v=>v.storage===variant&&v.color===color);if(!current){setVariant(managed[0].storage);setColor(managed[0].color)}},[managed,variant,color]);
   const selectedImage=gallery[imageIndex]||gallery[0];
+  const discount=selectedOption?discountPercent(selectedOption.priceMad,selectedOption.compareAtPriceMad):0;
 
   const addAndGoToCart=()=>{
     addToCart({
@@ -110,6 +112,8 @@ export default function StoreProductDetail({product,specsOverride}:{product:Stor
           <div className="pdetail-price">
             <strong>{optionPrice}</strong>
             {optionCompareAt&&<del>{optionCompareAt}</del>}
+            {discount>0&&<span className="catalog-sale-pill">-{discount}%</span>}
+            {discount>0&&selectedOption?.promoEnd&&<small className="catalog-option-stock">Promotion jusqu’au {formatPromoDate(selectedOption.promoEnd)} inclus</small>}
             {selectedOption&&<small className="catalog-option-stock">{selectedOption.stock>0?selectedOption.stock+" en stock":"Indisponible"}</small>}
             <small>Prix affiché à titre de référence pour la boutique LHAWTA.</small>
           </div>

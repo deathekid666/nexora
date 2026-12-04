@@ -1,5 +1,6 @@
 import {neon} from "@neondatabase/serverless";
 import {formatMad} from "@/lib/format-mad";
+import {applyPromo,parsePromoDate,promoWindowOk} from "@/lib/promo";
 import {storeProducts} from "@/lib/store-products";
 import {catalogs,type AllCatalogProduct,type CatalogVariant} from "@/lib/category-catalogs";
 export type CatalogOverride={slug:string;priceMad:number;stock:number;enabled:boolean;updatedAt:string};
@@ -29,6 +30,14 @@ export async function saveCatalogOverride(slug:string,priceMad:number,stock:numb
  await catalogSchema();await db().query("INSERT INTO lhawta_catalog_overrides(slug,price_mad,stock,enabled) VALUES($1,$2,$3,$4) ON CONFLICT(slug) DO UPDATE SET price_mad=EXCLUDED.price_mad,stock=EXCLUDED.stock,enabled=EXCLUDED.enabled,updated_at=now()",[slug,priceMad,stock,enabled]);
 }
 function safeSlug(value:string){return value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,70);}
+function parsePromoWindow(v:Record<string,unknown>,compareAt:number|null,code:string){
+ let promoStart:string|null=null,promoEnd:string|null=null;
+ try{promoStart=parsePromoDate(v.promoStart);promoEnd=parsePromoDate(v.promoEnd)}catch{throw new Error(code)}
+ // Dates only make sense with an old price; the end date must not come before the start date.
+ if(compareAt===null){promoStart=null;promoEnd=null}
+ if(!promoWindowOk(promoStart,promoEnd))throw new Error(code);
+ return {promoStart,promoEnd};
+}
 function parseVariants(value:unknown):CatalogVariant[]{
  if(!Array.isArray(value)||value.length<1||value.length>60)throw new Error("INVALID_PRODUCT");
  const seen=new Set<string>();
@@ -41,14 +50,15 @@ function parseVariants(value:unknown):CatalogVariant[]{
   const compareAtPriceMad=v.compareAtPriceMad==null||v.compareAtPriceMad===""?null:Number(v.compareAtPriceMad);
   if(!storage||!color||!Number.isSafeInteger(priceMad)||priceMad<1||!Number.isSafeInteger(stock)||stock<0||
     (compareAtPriceMad!==null&&(!Number.isSafeInteger(compareAtPriceMad)||compareAtPriceMad<=priceMad)))throw new Error("INVALID_PRODUCT");
+  const {promoStart,promoEnd}=parsePromoWindow(v,compareAtPriceMad,"INVALID_PRODUCT");
   const key=storage.toLocaleLowerCase()+"|"+color.toLocaleLowerCase();
   if(seen.has(key))throw new Error("INVALID_PRODUCT");seen.add(key);
-  return {storage,color,priceMad,compareAtPriceMad,stock};
+  return {storage,color,priceMad,compareAtPriceMad,stock,promoStart,promoEnd};
  });
 }
 
-export type BuiltInVariant={storage:string;color:string;priceMad:number;compareAtPriceMad:number|null;stock:number};
-export type ManagedBuiltInProduct={slug:string;name:string;brand:string;category:string;image:string;price:string;oldPrice?:string;variants:BuiltInVariant[];enabled:boolean;images:string[];originalImages:string[];specs:string[]|null;originalSpecs:string[]};
+export type BuiltInVariant={storage:string;color:string;priceMad:number;compareAtPriceMad:number|null;stock:number;promoStart?:string|null;promoEnd?:string|null};
+export type ManagedBuiltInProduct={slug:string;name:string;brand:string;category:string;image:string;price:string;oldPrice?:string;variants:BuiltInVariant[];enabled:boolean;images:string[];originalImages:string[];specs:string[]|null;originalSpecs:string[];customized:boolean};
 function parseBuiltInVariants(value:unknown):BuiltInVariant[]{
  if(!Array.isArray(value)||value.length<1||value.length>100)throw new Error("INVALID_VARIANTS");
  const seen=new Set<string>();
@@ -57,8 +67,9 @@ function parseBuiltInVariants(value:unknown):BuiltInVariant[]{
   const v=raw as Record<string,unknown>,storage=typeof v.storage==="string"?v.storage.trim().slice(0,80):"",color=typeof v.color==="string"?v.color.trim().slice(0,60):"";
   const priceMad=Number(v.priceMad),stock=Number(v.stock),compareAtPriceMad=v.compareAtPriceMad==null||v.compareAtPriceMad===""?null:Number(v.compareAtPriceMad);
   if(!storage||!color||!Number.isSafeInteger(priceMad)||priceMad<1||!Number.isSafeInteger(stock)||stock<0||(compareAtPriceMad!==null&&(!Number.isSafeInteger(compareAtPriceMad)||compareAtPriceMad<=priceMad)))throw new Error("INVALID_VARIANTS");
+  const {promoStart,promoEnd}=parsePromoWindow(v,compareAtPriceMad,"INVALID_VARIANTS");
   const key=storage.toLowerCase()+"|"+color.toLowerCase();if(seen.has(key))throw new Error("INVALID_VARIANTS");seen.add(key);
-  return {storage,color,priceMad,compareAtPriceMad,stock};
+  return {storage,color,priceMad,compareAtPriceMad,stock,promoStart,promoEnd};
  });
 }
 function moneyMad(value:number){return formatMad(value)}
@@ -66,15 +77,16 @@ function defaultVariants(slug:string):BuiltInVariant[]{
  const p=storeProducts[slug],priceMad=Number(p.price.replace(/[^0-9]/g,""))||1,compareAt=Number(p.oldPrice?.replace(/[^0-9]/g,""))||null;
  return p.variants.flatMap(storage=>p.colors.map(color=>({storage,color,priceMad,compareAtPriceMad:compareAt&&compareAt>priceMad?compareAt:null,stock:0})));
 }
-export async function listManagedBuiltIns():Promise<ManagedBuiltInProduct[]>{
+// raw: true keeps the prices exactly as typed in the admin; otherwise a promotion outside its dates is already switched off.
+export async function listManagedBuiltIns(opts:{raw?:boolean}={}):Promise<ManagedBuiltInProduct[]>{
  await catalogSchema();
  const rows=await db().query('SELECT slug,price_mad AS "priceMad",stock,enabled,variants,images,specs FROM lhawta_catalog_overrides') as Array<{slug:string;priceMad:number;stock:number;enabled:boolean;variants:BuiltInVariant[];images:unknown;specs:unknown}>;
  const bySlug=new Map(rows.map(r=>[r.slug,r]));
  return Object.values(storeProducts).map(p=>{
-  const saved=bySlug.get(p.slug),variants=saved?.variants?.length?saved.variants:defaultVariants(p.slug);
+  const saved=bySlug.get(p.slug),stored=saved?.variants?.length?saved.variants:defaultVariants(p.slug),variants=opts.raw?stored:stored.map(v=>applyPromo(v));
   const lowest=variants.reduce((a,b)=>a.priceMad<=b.priceMad?a:b);
   const compareAt=lowest.compareAtPriceMad;
-  return {slug:p.slug,name:p.name,brand:p.brand,category:p.category,image:p.gallery[0],price:moneyMad(lowest.priceMad),oldPrice:compareAt&&compareAt>lowest.priceMad?moneyMad(compareAt):undefined,variants,enabled:saved?.enabled??true,images:Array.isArray(saved?.images)?(saved.images as unknown[]).filter((item):item is string=>typeof item==="string"):[],originalImages:[0,1,2,3].map(view=>"/api/product-image/"+p.slug+"?view="+view+"&source=original"),specs:cleanSpecList(saved?.specs),originalSpecs:originalSpecLines(p.slug)};
+  return {slug:p.slug,name:p.name,brand:p.brand,category:p.category,image:p.gallery[0],price:moneyMad(lowest.priceMad),oldPrice:compareAt&&compareAt>lowest.priceMad?moneyMad(compareAt):undefined,variants,enabled:saved?.enabled??true,images:Array.isArray(saved?.images)?(saved.images as unknown[]).filter((item):item is string=>typeof item==="string"):[],originalImages:[0,1,2,3].map(view=>"/api/product-image/"+p.slug+"?view="+view+"&source=original"),specs:cleanSpecList(saved?.specs),originalSpecs:originalSpecLines(p.slug),customized:Boolean(saved?.variants?.length)};
  });
 }
 // Specs of a built-in product: the original grouped sheet flattened to "Label : value" lines, or the list saved in the admin (null = original).
@@ -129,15 +141,17 @@ export async function saveBuiltInVariants(slug:string,rawVariants:unknown,enable
 }
 export async function findBuiltInOverride(slug:string){
  await catalogSchema();const rows=await db().query('SELECT price_mad AS "priceMad",stock,enabled,variants FROM lhawta_catalog_overrides WHERE slug=$1 LIMIT 1',[slug]) as Array<{priceMad:number;stock:number;enabled:boolean;variants:BuiltInVariant[]}>;
- return rows[0]||null;
+ const row=rows[0];if(!row)return null;
+ return {...row,variants:Array.isArray(row.variants)?row.variants.map(v=>applyPromo(v)):row.variants};
 }
 
-export async function listCustomProducts():Promise<CustomCatalogProduct[]>{
+export async function listCustomProducts(opts:{raw?:boolean}={}):Promise<CustomCatalogProduct[]>{
  await catalogSchema();
  const rows=await db().query('SELECT slug,category_slug AS "categorySlug",brand,name,image,images,price_mad AS "priceMad",badge,specs,stock,variants,created_at::text AS "createdAt" FROM lhawta_custom_products WHERE enabled=true ORDER BY created_at DESC') as Array<Record<string,unknown>>;
  return rows.map(row=>{
   const categorySlug=String(row.categorySlug),category=catalogs[categorySlug];
-  const variants=Array.isArray(row.variants)?row.variants as CatalogVariant[]:[];
+  const storedVariants=Array.isArray(row.variants)?row.variants as CatalogVariant[]:[];
+  const variants=opts.raw?storedVariants:storedVariants.map(v=>applyPromo(v));
   const storedImages=Array.isArray(row.images)?row.images.filter((item):item is string=>typeof item==="string"&&/^https:\/\//i.test(item)):[];
   const images=storedImages.length?storedImages:[String(row.image)];
   const cheapest=variants.length?variants.reduce((a,b)=>a.priceMad<=b.priceMad?a:b):null;
@@ -250,5 +264,6 @@ export async function getCustomProductBySlug(slug:string){return (await listCust
 export async function findCustomProductForOrder(slug:string){
  await catalogSchema();
  const rows=await db().query('SELECT slug,brand,name,category_slug AS category,price_mad AS "priceMad",stock,enabled,variants FROM lhawta_custom_products WHERE slug=$1 LIMIT 1',[slug]) as Array<{slug:string;brand:string;name:string;category:string;priceMad:number;stock:number;enabled:boolean;variants:CatalogVariant[]}>;
- return rows[0]||null;
+ const row=rows[0];if(!row)return null;
+ return {...row,variants:Array.isArray(row.variants)?row.variants.map(v=>applyPromo(v)):row.variants};
 }

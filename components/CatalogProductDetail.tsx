@@ -19,6 +19,7 @@ import { ProductVisual } from "@/components/ProductVisual";
 import type { AllCatalogProduct } from "@/lib/category-catalogs";
 import { addToCart } from "@/lib/cart-client";
 import {formatMad} from "@/lib/format-mad";
+import {formatPromoDate} from "@/lib/promo";
 
 export default function CatalogProductDetail({product}:{product:AllCatalogProduct}){
   const router=useRouter();
@@ -89,6 +90,7 @@ export default function CatalogProductDetail({product}:{product:AllCatalogProduc
             <strong>{displayPrice}</strong>
             {(selected&&compareAt&&compareAt>selected.priceMad?formatMad(compareAt):product.old)&&<del>{selected&&compareAt&&compareAt>selected.priceMad?formatMad(compareAt):product.old}</del>}
             {discount>0&&<span className="catalog-sale-pill">-{discount}%</span>}
+            {discount>0&&selected?.promoEnd&&<small className="catalog-option-stock">Promotion jusqu’au {formatPromoDate(selected.promoEnd)} inclus</small>}
             <small>Prix actuellement affiché dans le catalogue LHAWTA.</small>
           </div>
 

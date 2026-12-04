@@ -1,4 +1,4 @@
-export type CatalogVariant={storage:string;color:string;priceMad:number;compareAtPriceMad?:number|null;stock:number};
+export type CatalogVariant={storage:string;color:string;priceMad:number;compareAtPriceMad?:number|null;stock:number;promoStart?:string|null;promoEnd?:string|null};
 
 export type CategoryProduct={
   brand:string;
