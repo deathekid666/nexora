@@ -6,7 +6,14 @@ export const runtime="nodejs";
 export const dynamic="force-dynamic";
 
 const ALLOWED_TYPES=["image/jpeg","image/png","image/webp","image/avif"];
-const MAX_FILE_SIZE=10*1024*1024;
+const MAX_FILE_SIZE=25*1024*1024;
+
+// Quick health check used by the admin before an upload: is the admin signed in, and is image storage connected?
+export async function GET(){
+  if(!await currentAdminCustomer())return NextResponse.json({ok:false,reason:"auth"},{status:401});
+  if(!process.env.BLOB_READ_WRITE_TOKEN)return NextResponse.json({ok:false,reason:"storage"});
+  return NextResponse.json({ok:true});
+}
 
 export async function POST(request:Request){
   let body:HandleUploadBody;
@@ -30,7 +37,8 @@ export async function POST(request:Request){
       onUploadCompleted:async()=>{},
     });
     return NextResponse.json(response);
-  }catch{
-    return NextResponse.json({error:"Upload denied. Sign in as an administrator and use a supported image under 5 MB."},{status:400});
+  }catch(error){
+    console.error("[LHAWTA upload]",error instanceof Error?error.message:error);
+    return NextResponse.json({error:"Upload denied. Sign in as an administrator and use a supported image under 25 MB."},{status:400});
   }
 }
