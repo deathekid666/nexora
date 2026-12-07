@@ -258,3 +258,88 @@
 .filterChip{min-height:44px;padding:0 14px;border:1.5px solid var(--line-strong);border-radius:5px;background:#fff;color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .filterChip[aria-pressed=true]{background:var(--signal);border-color:var(--signal);color:#fff}
 .statusList li[data-tone=promo] a::before{background:#5aa8ff}
+
+
+/* LHAWTA catalogue refresh — clean retail workspace, warm accent, existing controls preserved. */
+.page{background:#f6f6f4}
+.wrap{
+  --paper:#f6f6f4;--label:#fff;--ink:#191919;--ink-2:#454545;--muted:#777;
+  --line:#e7e5e2;--line-strong:#d3d0cb;--signal:#ff6900;--signal-dark:#e65d00;
+  --live:#ff6900;--low:#d99522;--out:#d94b43;--hidden:#a0a0a0;
+  max-width:1440px;padding:0 30px 100px;font-size:15px;
+}
+.nav{gap:32px;border-bottom-color:#e9e7e3}
+.nav a{padding:20px 2px 16px;font-size:14px}
+.nav a[aria-current=page]{border-bottom-color:var(--signal);color:#171717}
+.band{
+  margin:28px 0 12px;padding:30px 34px;border:1px solid #ece9e5;border-radius:18px;
+  background:#fff;color:var(--ink);box-shadow:0 8px 30px rgba(0,0,0,.035)
+}
+.band h1{font-family:var(--body);font-size:clamp(30px,4vw,46px);font-weight:750;letter-spacing:-.045em;line-height:1.05}
+.statusList{margin-top:18px;gap:10px 22px}
+.statusList a{color:#666;font-size:13px}
+.statusList b{font-family:var(--body);font-size:17px;color:#171717}
+.statusOk{color:#6b6b6b;font-size:14px}
+.bandAction{min-height:48px;padding:0 22px;border-radius:999px;background:var(--signal);font-size:14px}
+.bandAction:hover{background:var(--signal-dark)}
+.primaryButton,.secondaryButton,.deleteButton,.restoreButton{min-height:42px;border-radius:10px;font-size:13px}
+.primaryButton{background:var(--signal)}
+.primaryButton:hover{background:var(--signal-dark)}
+.secondaryButton,.restoreButton{border-color:#dedbd6}
+.wrap button:focus-visible,.wrap a:focus-visible,.wrap input:focus-visible,.wrap select:focus-visible,.wrap textarea:focus-visible{outline:3px solid rgba(255,105,0,.25);outline-offset:2px}
+.listSection{margin-top:44px}
+.listHeading{align-items:center;margin-bottom:18px}
+.listHeading h2{font-family:var(--body);font-size:25px;font-weight:750;letter-spacing:-.035em}
+.listHeading h2 small{font-family:var(--body);font-size:16px}
+.listHeading p{font-size:13px;color:#777}
+.productList,.builtInList{gap:14px}
+.productCard,.builtInEditor{border:1px solid #e9e6e2;border-radius:16px;background:#fff;box-shadow:0 5px 22px rgba(0,0,0,.025)}
+.productCard::before,.builtInEditor::before{display:none}
+.productCard{padding:17px 20px;gap:16px 22px}
+.productCard>img,.builtInThumb{width:84px;height:84px;border:0;border-radius:12px;background:#f7f7f5}
+.productInfo>strong{font-family:var(--body);font-size:17px;font-weight:750;line-height:1.25}
+.productInfo>span,.productInfo>small{font-size:12px}
+.productInfo a{color:var(--signal-dark);font-size:12px}
+.productFigures{min-width:140px}
+.price{font-family:var(--body);font-size:21px;font-weight:800}
+.stockState{font-size:12px}
+.builtInEditor{padding:20px 22px}
+.builtInTop{padding-bottom:16px;border-bottom-color:#efede9}
+.builtInIdentity{gap:15px}
+.builtInIdentity strong{font-family:var(--body);font-size:17px;font-weight:750}
+.builtInIdentity span{font-size:12px}
+.builtInTopActions{gap:9px 12px}
+.toggle{font-size:12px}
+.toggle input:checked{background:var(--signal)}
+.existingVariants{gap:10px}
+.existingVariantRow{padding:14px;border:1px solid #eeece8;border-radius:12px;background:#fafaf9}
+.existingVariantRow label{font-size:11px}
+.existingVariantRow input{min-height:42px;border-radius:8px;border-color:#e2dfda;font-size:13px}
+.promoBox{border-radius:10px;border-left-width:3px;background:#f7f7f5}
+.photoPanel{border:1px solid #eee7df;border-radius:14px;background:#fffaf6}
+.photoPanelHead strong{font-family:var(--body);font-size:19px;font-weight:750}
+.photoPanelHead span,.specsHelp{font-size:12px}
+.drawer{width:min(760px,100%);background:#fff}
+.drawerHead{background:#191919;padding:24px 28px}
+.drawerHead h2{font-family:var(--body);font-size:28px;letter-spacing:-.04em}
+.drawerHead p{font-size:12px}
+.form{gap:18px}
+.form input,.form select,.form textarea{border-radius:9px}
+.variantRow{border-radius:12px;background:#fafaf9;border-color:#ece9e5}
+.formActions{background:#fff;border-top-color:#e9e6e2}
+.imageItem{border-radius:12px;border-color:#ece9e5}
+.imageItem>img{border-radius:8px;background:#f7f7f5}
+.mainImageButton,.setMainButton{border-radius:8px}
+.dialog{border-radius:16px;border-color:#eee9e3}
+.dialog h3{font-family:var(--body);font-size:23px;font-weight:750}
+.toast{border-left-color:var(--signal);border-radius:12px}
+.filterChip{border-radius:999px;font-size:12px}
+.filterChip[aria-pressed=true]{background:var(--signal);border-color:var(--signal)}
+@media(max-width:760px){
+  .wrap{padding:0 16px 80px}
+  .band{padding:24px 20px;border-radius:15px}
+  .band h1{font-size:32px}
+  .productCard{border-radius:14px}
+  .builtInEditor{padding:16px;border-radius:14px}
+  .existingVariantRow{border-radius:10px}
+}
