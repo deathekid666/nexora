@@ -94,7 +94,7 @@ export default function CatalogProductDetail({product}:{product:AllCatalogProduc
             <small>Prix actuellement affiché dans le catalogue LHAWTA.</small>
           </div>
 
-          {options.length>0&&<div className="catalog-variant-picker"><label htmlFor="catalog-variant">Stockage et couleur</label><select id="catalog-variant" value={selectedIndex} onChange={e=>setSelectedIndex(Number(e.target.value))}>{options.map((v,index)=><option key={v.storage+"-"+v.color} value={index} disabled={v.stock<1}>{v.storage} · {v.color}{v.stock<1?" · Épuisé":""} — {formatMad(v.priceMad)}</option>)}</select>{selected&&<small>{selected.stock>0?selected.stock+" en stock":"Indisponible"}</small>}</div>}<div className="pdetail-highlight-grid">
+          {options.length>0&&<div className="catalog-variant-picker"><div className="catalog-variant-picker-head"><label>Choisissez votre version</label><small>Le prix et le stock se mettent à jour selon votre sélection.</small></div><div className="catalog-variant-options">{options.map((v,index)=><button key={v.storage+"-"+v.color} type="button" className={selectedIndex===index?"is-selected":""} aria-pressed={selectedIndex===index} disabled={v.stock<1} onClick={()=>setSelectedIndex(index)}><span>{v.storage}</span><small>{v.color}</small><strong>{formatMad(v.priceMad)}</strong>{v.stock<1&&<em>Épuisé</em>}</button>)}</div>{selected&&<small className="catalog-option-stock">{selected.stock>0?selected.stock+" en stock":"Indisponible"}</small>}</div>}<div className="pdetail-highlight-grid">
             {product.specs.slice(0,4).map((spec,index)=>(
               <div key={spec}><small>Caractéristique {index+1}</small><strong>{spec}</strong></div>
             ))}

@@ -32,6 +32,7 @@ export default function CategoryCatalogClient({
   const [quick,setQuick]=useState<QuickFilter>("all");
   const [brands,setBrands]=useState<string[]>([]);
   const [prices,setPrices]=useState<PriceFilter[]>([]);
+  const [variantStorage,setVariantStorage]=useState<string[]>([]);
   const [sort,setSort]=useState<SortMode>("relevance");
   const [showFilters,setShowFilters]=useState(false);
   const managedPrices=useManagedProductPrices();
@@ -39,6 +40,11 @@ export default function CategoryCatalogClient({
 
   const availableBrands=useMemo(
     ()=>[...new Set(products.map(product=>product.brand))].sort((a,b)=>a.localeCompare(b)),
+    [products]
+  );
+
+  const availableStorages=useMemo(
+    ()=>[...new Set(products.flatMap(product=>(product.variants||[]).map(variant=>variant.storage.trim()).filter(Boolean)))].sort((a,b)=>a.localeCompare(b)),
     [products]
   );
 
@@ -63,6 +69,8 @@ export default function CategoryCatalogClient({
         if(!match) return false;
       }
 
+      if(variantStorage.length&&!product.variants?.some(variant=>variantStorage.includes(variant.storage.trim()))) return false;
+
       return true;
     });
 
@@ -71,7 +79,7 @@ export default function CategoryCatalogClient({
     if(sort==="rating-desc") return [...result].sort((a,b)=>Number(b.rating)-Number(a.rating));
     if(sort==="name") return [...result].sort((a,b)=>a.name.localeCompare(b.name));
     return result;
-  },[products,quick,brands,prices,sort,managedPrices,slug]);
+  },[products,quick,brands,prices,variantStorage,sort,managedPrices,slug]);
 
   const toggleBrand=(brand:string)=>{
     setBrands(current=>current.includes(brand)?current.filter(item=>item!==brand):[...current,brand]);
@@ -81,14 +89,19 @@ export default function CategoryCatalogClient({
     setPrices(current=>current.includes(price)?current.filter(item=>item!==price):[...current,price]);
   };
 
+  const toggleStorage=(storage:string)=>{
+    setVariantStorage(current=>current.includes(storage)?current.filter(item=>item!==storage):[...current,storage]);
+  };
+
   const reset=()=>{
     setQuick("all");
     setBrands([]);
     setPrices([]);
+    setVariantStorage([]);
     setSort("relevance");
   };
 
-  const activeFilterCount=brands.length+prices.length+(quick==="all"?0:1);
+  const activeFilterCount=brands.length+prices.length+variantStorage.length+(quick==="all"?0:1);
 
   return (
     <>
@@ -163,6 +176,11 @@ export default function CategoryCatalogClient({
             </label>
           </div>
 
+          {availableStorages.length>0&&<div>
+            <span>Capacité / stockage</span>
+            {availableStorages.map(storage=><label key={storage}><input type="checkbox" checked={variantStorage.includes(storage)} onChange={()=>toggleStorage(storage)}/>{storage}</label>)}
+          </div>}
+
           <div>
             <span>Disponibilité</span>
             <label>
@@ -213,6 +231,7 @@ export default function CategoryCatalogClient({
                       <h2><a href={detailHref} className="product-name-link">{product.name}</a></h2>
                       <div className="category-rating"><Star size={13} fill="currentColor"/><b>{product.rating}</b><span>avis</span></div>
                       <ul>{product.specs.map(spec=><li key={spec}>{spec}</li>)}</ul>
+                      {product.variants&&product.variants.length>0&&<div className="category-variant-summary"><span>Versions disponibles</span><div>{[...new Set(product.variants.map(variant=>variant.storage))].slice(0,3).map(storage=><small key={storage}>{storage}</small>)}</div></div>}
                       <div className="category-delivery"><Truck size={14}/> Livraison disponible</div>
                       <div className="category-price"><strong>{managed?.price||product.price}</strong>{(managed?.oldPrice||product.old)&&<del>{managed?.oldPrice||product.old}</del>}</div>
                       <div className="category-actions">
