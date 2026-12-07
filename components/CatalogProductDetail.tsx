@@ -21,6 +21,9 @@ import { addToCart } from "@/lib/cart-client";
 import {formatMad} from "@/lib/format-mad";
 import {formatPromoDate} from "@/lib/promo";
 
+// Specs are saved as "Title : value"; older ones have no title and show the value alone.
+function splitSpec(spec:string){const at=spec.indexOf(" : ");return at>0?{label:spec.slice(0,at),value:spec.slice(at+3)}:{label:"",value:spec}}
+
 export default function CatalogProductDetail({product}:{product:AllCatalogProduct}){
   const router=useRouter();
   const categoryHref="/category/"+product.categorySlug;
@@ -95,8 +98,8 @@ export default function CatalogProductDetail({product}:{product:AllCatalogProduc
           </div>
 
           {options.length>0&&<div className="catalog-variant-picker"><label htmlFor="catalog-variant">Stockage et couleur</label><select id="catalog-variant" value={selectedIndex} onChange={e=>setSelectedIndex(Number(e.target.value))}>{options.map((v,index)=><option key={v.storage+"-"+v.color} value={index} disabled={v.stock<1}>{v.storage} · {v.color}{v.stock<1?" · Épuisé":""} — {formatMad(v.priceMad)}</option>)}</select>{selected&&<small>{selected.stock>0?selected.stock+" en stock":"Indisponible"}</small>}</div>}<div className="pdetail-highlight-grid">
-            {product.specs.slice(0,4).map((spec,index)=>(
-              <div key={spec}><small>Caractéristique {index+1}</small><strong>{spec}</strong></div>
+            {product.specs.slice(0,4).map(spec=>(
+              <div key={spec}>{splitSpec(spec).label&&<small>{splitSpec(spec).label}</small>}<strong>{splitSpec(spec).value}</strong></div>
             ))}
           </div>
 
@@ -146,8 +149,8 @@ export default function CatalogProductDetail({product}:{product:AllCatalogProduc
           <article className="pdetail-spec-card">
             <h3>Caractéristiques</h3>
             <div>
-              {product.specs.map((spec,index)=>(
-                <p key={spec}><span>Spécification {index+1}</span><strong>{spec}</strong></p>
+              {product.specs.map(spec=>(
+                <p key={spec}>{splitSpec(spec).label?<span>{splitSpec(spec).label}</span>:null}<strong style={splitSpec(spec).label?undefined:{gridColumn:"1 / -1"}}>{splitSpec(spec).value}</strong></p>
               ))}
             </div>
           </article>
