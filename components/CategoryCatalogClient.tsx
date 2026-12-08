@@ -201,6 +201,8 @@ export default function CategoryCatalogClient({
             <div className="category-grid">
               {filtered.map(product=>{
                 const detailSlug=productDetailSlugs[product.name];
+                const custom=product as {createdAt?:string;productSlug?:string};
+                const compareSlug=detailSlug||(custom.createdAt?custom.productSlug:undefined);
                 const managed=priceFor(product);
                 const detailHref=`/products/${catalogProductSlug({name:product.name,categorySlug:slug,detailSlug})}`;
                 return (
@@ -217,7 +219,7 @@ export default function CategoryCatalogClient({
                       <div className="category-price"><strong>{managed?.price||product.price}</strong>{(managed?.oldPrice||product.old)&&<del>{managed?.oldPrice||product.old}</del>}</div>
                       <div className="category-actions">
                         <a href={detailHref}><ShoppingCart size={15}/> Voir le produit</a>
-                        {detailSlug?<a className="category-compare-link" href={`/compare?products=${detailSlug}`}>Comparer</a>:<button disabled title="Fiche technique complète requise">Comparer</button>}
+                        {compareSlug?<a className="category-compare-link" href={`/compare?products=${compareSlug}`}>Comparer</a>:<button disabled title="Fiche technique complète requise">Comparer</button>}
                       </div>
                     </div>
                   </article>

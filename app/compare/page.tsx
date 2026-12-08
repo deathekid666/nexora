@@ -1,6 +1,10 @@
 export const metadata={title:"Comparer les produits | LHAWTA"};
 
 import ComparePageClient from "@/components/ComparePageClient";
+import {listCustomProducts} from "@/lib/catalog-admin";
+import {comparableFromCatalogProduct} from "@/lib/product-view";
+
+export const dynamic="force-dynamic";
 
 export default async function ComparePage({
   searchParams,
@@ -15,5 +19,8 @@ export default async function ComparePage({
     .filter(Boolean)
     .slice(0,2);
 
-  return <ComparePageClient initialSlugs={initialSlugs}/>;
+  let extraProducts:ReturnType<typeof comparableFromCatalogProduct>[]=[];
+  try{extraProducts=(await listCustomProducts()).map(comparableFromCatalogProduct);}catch{}
+
+  return <ComparePageClient initialSlugs={initialSlugs} extraProducts={extraProducts}/>;
 }

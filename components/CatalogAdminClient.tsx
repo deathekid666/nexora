@@ -95,7 +95,8 @@ type Managed={slug:string;name:string;brand:string;category:string;image:string;
 type PhotoEdit={slug:string;images:string[];removed:string[];colorImages:ColorMap};
 const fullName=(brand:string,name:string)=>name.toLowerCase().startsWith(brand.toLowerCase())?name:brand+" "+name;
 const money=(v:string)=>Number(v.replace(/[^0-9]/g,""))||0;
-const emptyVariant=():DraftVariant=>({storage:"128 Go",color:"Noir",priceMad:"",compareAtPriceMad:"",stock:"1",promoStart:"",promoEnd:""});
+const QUICK_COLORS=["Noir","Blanc","Argent","Gris","Bleu","Vert","Rouge","Rose","Violet","Orange","Jaune","Or"];
+const emptyVariant=():DraftVariant=>({storage:"128 Go",color:"",priceMad:"",compareAtPriceMad:"",stock:"1",promoStart:"",promoEnd:""});
 export default function CatalogAdminClient(){
  const [products,setProducts]=useState<Base[]>([]),[custom,setCustom]=useState<Custom[]>([]),[entries,setEntries]=useState<Record<string,Entry>>({}),[managed,setManaged]=useState<Managed[]>([]),[trashed,setTrashed]=useState<Trashed[]>([]),[cleanup,setCleanup]=useState<{count:number;bytes:number}|null>(null),[checking,setChecking]=useState(false);
  const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[promoOnly,setPromoOnly]=useState(false);
@@ -273,6 +274,7 @@ const colorTarget=useRef<{color:string;count:number;apply:(color:string,urls:str
  <div className={styles.field}><label>Prix de vente (DH)</label><input required type="number" min="1" step="1" placeholder="8999" value={v.priceMad} onChange={e=>setVariant(i,"priceMad",e.target.value)}/></div>
  <div className={styles.field}><label>Prix avant promo (DH)</label><input type="number" min="1" step="1" placeholder="Facultatif" value={v.compareAtPriceMad} onChange={e=>setVariant(i,"compareAtPriceMad",e.target.value)}/></div>
  <div className={styles.field}><label>Stock</label><input required type="number" min="0" step="1" value={v.stock} onChange={e=>setVariant(i,"stock",e.target.value)}/></div>
+ <div className={styles.colorQuick}><span>Couleur rapide</span>{QUICK_COLORS.map(c=><button type="button" key={c} className={v.color.trim().toLowerCase()===c.toLowerCase()?styles.colorQuickOn:""} onClick={()=>setVariant(i,"color",c)}>{colorSwatch(c)&&<i style={{background:colorSwatch(c)||undefined}} aria-hidden="true"/>}{c}</button>)}<button type="button" className={styles.colorClone} onClick={()=>setVariants(cur=>[...cur.slice(0,i+1),{...cur[i],color:""},...cur.slice(i+1)])}>+ Même option, autre couleur</button></div>
  <PromoFields v={v} patch={change=>setVariants(cur=>cur.map((x,n)=>n===i?{...x,...change}:x))}/>
  <button className={styles.removeOption} type="button" aria-label="Supprimer cette option" disabled={variants.length===1} onClick={()=>setVariants(v=>v.filter((_,n)=>n!==i))}>×</button>
  </div>)}</div>

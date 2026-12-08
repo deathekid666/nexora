@@ -42,6 +42,19 @@ export function viewFromCatalogProduct(p:AllCatalogProduct):ProductView{
   warranty:"Garantie indiquée avant l’achat",highlights,
   images:p.images?.length?p.images:[p.image],colorImages:p.colorImages||{},
   options:(p.variants||[]).map(v=>({storage:v.storage,color:v.color,priceMad:v.priceMad,compareAtPriceMad:v.compareAtPriceMad??null,stock:v.stock,promoEnd:v.promoEnd})),
-  fallbackPrice:p.price,fallbackOld:p.old,specGroups,compareHref:null,liveSlug:null,
+  fallbackPrice:p.price,fallbackOld:p.old,specGroups,compareHref:p.detailSlug?"/compare?products="+p.detailSlug:("createdAt" in p?"/compare?products="+p.productSlug:null),liveSlug:null,
+ };
+}
+
+// Products published from the admin, in the shape the comparison page understands.
+export function comparableFromCatalogProduct(p:AllCatalogProduct):StoreProduct{
+ const specs=p.specGroups?.length?p.specGroups:groupsFromFlat(p.specs);
+ const uniq=(list:string[])=>[...new Set(list.filter(Boolean))];
+ return {
+  slug:p.productSlug,brand:p.brand,name:p.name,category:p.categoryTitle,price:p.price,oldPrice:p.old,badge:p.badge||"",
+  shortDescription:"",longDescription:"",rating:p.rating,reviewCount:"",
+  availability:p.stock===false?"Disponibilité à confirmer":"Disponible",warranty:"Garantie indiquée avant l’achat",
+  highlights:[],variants:uniq((p.variants||[]).map(v=>v.storage)),colors:uniq((p.variants||[]).map(v=>v.color)),
+  gallery:p.images?.length?p.images:[p.image],specs,
  };
 }

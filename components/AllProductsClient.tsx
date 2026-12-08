@@ -281,8 +281,8 @@ export default function AllProductsClient({products}:{products:AllCatalogProduct
                           <ShoppingCart size={15}/>
                           Voir le produit
                         </a>
-                        {product.detailSlug?(
-                          <a className="secondary" href={"/compare?products="+product.detailSlug}><BarChart3 size={15}/> Comparer</a>
+                        {(product.detailSlug||(product as {createdAt?:string}).createdAt)?(
+                          <a className="secondary" href={"/compare?products="+(product.detailSlug||product.productSlug)}><BarChart3 size={15}/> Comparer</a>
                         ):(
                           <span className="all-product-catalog-note">Fiche détaillée à venir</span>
                         )}

@@ -20,6 +20,11 @@ function normalizeSection(title:string){
   return title;
 }
 
+function ratingText(p:StoreProduct){
+  if(!/^\d/.test(p.rating)) return p.rating||"—";
+  return p.rating+"/5"+(p.reviewCount?" · "+p.reviewCount:"");
+}
+
 function productRows(product:StoreProduct){
   const map=new Map<string,Map<string,string>>();
   for(const group of product.specs){
@@ -31,32 +36,33 @@ function productRows(product:StoreProduct){
   return map;
 }
 
-function productsForCategory(category:string,exclude?:string){
-  return Object.values(storeProducts)
+function productsForCategory(all:Record<string,StoreProduct>,category:string,exclude?:string){
+  return Object.values(all)
     .filter(p=>p.category===category && p.slug!==exclude)
     .sort((a,b)=>a.brand.localeCompare(b.brand)||a.name.localeCompare(b.name));
 }
 
-export default function ComparePageClient({initialSlugs}:{initialSlugs:string[]}){
+export default function ComparePageClient({initialSlugs,extraProducts=[]}:{initialSlugs:string[];extraProducts?:StoreProduct[]}){
   const router=useRouter();
-  const initialProducts=initialSlugs.map(s=>storeProducts[s]).filter(Boolean);
+  const allProducts=useMemo<Record<string,StoreProduct>>(()=>({...Object.fromEntries(extraProducts.map(p=>[p.slug,p])),...storeProducts}),[extraProducts]);
+  const initialProducts=initialSlugs.map(s=>allProducts[s]).filter(Boolean);
   const initialCategory=initialProducts[0]?.category || "Smartphones";
 
   const [leftSlug,setLeftSlug]=useState(
-    initialProducts[0]?.slug || productsForCategory(initialCategory)[0]?.slug || ""
+    initialProducts[0]?.slug || productsForCategory(allProducts,initialCategory)[0]?.slug || ""
   );
   const [rightSlug,setRightSlug]=useState(
     initialProducts[1]?.category===initialCategory ? initialProducts[1].slug : ""
   );
   const [differencesOnly,setDifferencesOnly]=useState(false);
 
-  const left=storeProducts[leftSlug];
-  const right=storeProducts[rightSlug];
+  const left=allProducts[leftSlug];
+  const right=allProducts[rightSlug];
   const category=left?.category || initialCategory;
 
   const sameCategoryProducts=useMemo(
-    ()=>productsForCategory(category),
-    [category]
+    ()=>productsForCategory(allProducts,category),
+    [allProducts,category]
   );
 
   useEffect(()=>{
@@ -77,14 +83,14 @@ export default function ComparePageClient({initialSlugs}:{initialSlugs:string[]}
   },[leftSlug,rightSlug,left,right]);
 
   const changeLeft=(slug:string)=>{
-    const next=storeProducts[slug];
+    const next=allProducts[slug];
     if(!next) return;
     setLeftSlug(slug);
     if(right && (right.category!==next.category || right.slug===slug)) setRightSlug("");
   };
 
   const changeRight=(slug:string)=>{
-    const next=storeProducts[slug];
+    const next=allProducts[slug];
     if(!next||!left||next.category!==left.category||next.slug===left.slug) return;
     setRightSlug(slug);
   };
@@ -168,7 +174,7 @@ export default function ComparePageClient({initialSlugs}:{initialSlugs:string[]}
               <h2>Général</h2>
               {[
                 ["Prix",left.price,right.price],
-                ["Note",left.rating+"/5 · "+left.reviewCount,right.rating+"/5 · "+right.reviewCount],
+                ["Note",ratingText(left),ratingText(right)],
                 ["Disponibilité",left.availability,right.availability],
                 ["Garantie",left.warranty,right.warranty],
               ].filter(row=>!differencesOnly||row[1]!==row[2]).map(row=>(
