@@ -258,3 +258,21 @@
 .filterChip{min-height:44px;padding:0 14px;border:1.5px solid var(--line-strong);border-radius:5px;background:#fff;color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .filterChip[aria-pressed=true]{background:var(--signal);border-color:var(--signal);color:#fff}
 .statusList li[data-tone=promo] a::before{background:#5aa8ff}
+
+.specGroups{display:grid;gap:14px;margin-top:10px}
+.specGroup{display:grid;gap:10px;padding:14px;border:1.5px solid var(--line-strong);border-left:5px solid var(--signal);border-radius:6px;background:#fff}
+.specGroupHead{display:grid;grid-template-columns:1fr 32px;gap:8px;align-items:center}
+.specGroupTitle{min-height:42px;padding:8px 12px;border:1.5px solid var(--line-strong);border-radius:5px;background:#f5f7fa;color:var(--ink);font:inherit;font-size:16px;font-weight:700}
+.specGroupTitle:focus,.specGroup .specRow input:focus{outline:none;border-color:var(--signal);box-shadow:0 0 0 3px rgba(8,108,255,.18)}
+.specGroup .specRow input{width:100%;min-height:42px;padding:9px 12px;border:1.5px solid var(--line-strong);border-radius:5px;background:#fff;color:var(--ink);font:inherit;font-size:15px}
+.colorPhotos{display:grid;gap:12px;margin-top:10px}
+.colorCard{display:grid;gap:10px;padding:12px 14px;border:1.5px solid var(--line-strong);border-radius:6px;background:#fff}
+.colorHead{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.colorHead strong{font-size:15px}
+.colorHead span:not(.colorDot){color:#5b6b80;font-size:13px;margin-right:auto}
+.colorDot{width:20px;height:20px;border-radius:50%;border:1px solid rgba(13,27,46,.25)}
+.colorThumbs{display:flex;flex-wrap:wrap;gap:10px}
+.colorThumb{position:relative;width:96px;height:96px;border:1px solid var(--line-strong);border-radius:5px;background:#fff;overflow:hidden}
+.colorThumb img{width:100%;height:100%;object-fit:contain;display:block}
+.colorThumb div{position:absolute;top:4px;right:4px;display:flex;gap:4px}
+.colorThumb button{display:grid;place-items:center;width:26px;height:26px;border:0;border-radius:4px;background:rgba(13,27,46,.82);color:#fff;cursor:pointer}

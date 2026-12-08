@@ -1,6 +1,7 @@
 import {neon} from "@neondatabase/serverless";
 import {formatMad} from "@/lib/format-mad";
 import {applyPromo,parsePromoDate,promoWindowOk} from "@/lib/promo";
+import {allColorImageUrls,cleanColorImages,cleanSpecGroups,flattenSpecGroups,groupsFromFlat,type SpecGroup} from "@/lib/product-content";
 import {storeProducts} from "@/lib/store-products";
 import {catalogs,type AllCatalogProduct,type CatalogVariant} from "@/lib/category-catalogs";
 export type CatalogOverride={slug:string;priceMad:number;stock:number;enabled:boolean;updatedAt:string};
@@ -18,10 +19,14 @@ async function runCatalogSchema(){
  await sql.query("ALTER TABLE lhawta_catalog_overrides ADD COLUMN IF NOT EXISTS variants jsonb NOT NULL DEFAULT '[]'::jsonb");
  await sql.query("ALTER TABLE lhawta_catalog_overrides ADD COLUMN IF NOT EXISTS images jsonb NOT NULL DEFAULT '[]'::jsonb");
  await sql.query("ALTER TABLE lhawta_catalog_overrides ADD COLUMN IF NOT EXISTS specs jsonb");
+ await sql.query("ALTER TABLE lhawta_catalog_overrides ADD COLUMN IF NOT EXISTS spec_groups jsonb");
+ await sql.query("ALTER TABLE lhawta_catalog_overrides ADD COLUMN IF NOT EXISTS color_images jsonb NOT NULL DEFAULT '{}'::jsonb");
  await sql.query("CREATE TABLE IF NOT EXISTS lhawta_custom_products (slug text PRIMARY KEY,category_slug text NOT NULL,brand text NOT NULL,name text NOT NULL,image text NOT NULL,images jsonb NOT NULL DEFAULT '[]'::jsonb,price_mad integer NOT NULL CHECK(price_mad>0),badge text,specs jsonb NOT NULL DEFAULT '[]'::jsonb,stock integer NOT NULL DEFAULT 0 CHECK(stock>=0),enabled boolean NOT NULL DEFAULT true,created_at timestamptz NOT NULL DEFAULT now())");
  await sql.query("ALTER TABLE lhawta_custom_products ADD COLUMN IF NOT EXISTS variants jsonb NOT NULL DEFAULT '[]'::jsonb");
  await sql.query("ALTER TABLE lhawta_custom_products ADD COLUMN IF NOT EXISTS images jsonb NOT NULL DEFAULT '[]'::jsonb");
  await sql.query("ALTER TABLE lhawta_custom_products ADD COLUMN IF NOT EXISTS deleted_at timestamptz");
+ await sql.query("ALTER TABLE lhawta_custom_products ADD COLUMN IF NOT EXISTS spec_groups jsonb");
+ await sql.query("ALTER TABLE lhawta_custom_products ADD COLUMN IF NOT EXISTS color_images jsonb NOT NULL DEFAULT '{}'::jsonb");
  await sql.query("UPDATE lhawta_custom_products SET images=jsonb_build_array(image) WHERE jsonb_array_length(images)=0 AND image IS NOT NULL AND image<>''");
 }
 export async function listCatalogOverrides():Promise<CatalogOverride[]>{await catalogSchema();return await db().query('SELECT slug,price_mad AS "priceMad",stock,enabled,updated_at::text AS "updatedAt" FROM lhawta_catalog_overrides ORDER BY slug') as CatalogOverride[];}
@@ -58,7 +63,7 @@ function parseVariants(value:unknown):CatalogVariant[]{
 }
 
 export type BuiltInVariant={storage:string;color:string;priceMad:number;compareAtPriceMad:number|null;stock:number;promoStart?:string|null;promoEnd?:string|null};
-export type ManagedBuiltInProduct={slug:string;name:string;brand:string;category:string;image:string;price:string;oldPrice?:string;variants:BuiltInVariant[];enabled:boolean;images:string[];originalImages:string[];specs:string[]|null;originalSpecs:string[];customized:boolean};
+export type ManagedBuiltInProduct={slug:string;name:string;brand:string;category:string;image:string;price:string;oldPrice?:string;variants:BuiltInVariant[];enabled:boolean;images:string[];colorImages:Record<string,string[]>;originalImages:string[];specGroups:SpecGroup[]|null;originalSpecGroups:SpecGroup[];customized:boolean};
 function parseBuiltInVariants(value:unknown):BuiltInVariant[]{
  if(!Array.isArray(value)||value.length<1||value.length>100)throw new Error("INVALID_VARIANTS");
  const seen=new Set<string>();
@@ -80,36 +85,34 @@ function defaultVariants(slug:string):BuiltInVariant[]{
 // raw: true keeps the prices exactly as typed in the admin; otherwise a promotion outside its dates is already switched off.
 export async function listManagedBuiltIns(opts:{raw?:boolean}={}):Promise<ManagedBuiltInProduct[]>{
  await catalogSchema();
- const rows=await db().query('SELECT slug,price_mad AS "priceMad",stock,enabled,variants,images,specs FROM lhawta_catalog_overrides') as Array<{slug:string;priceMad:number;stock:number;enabled:boolean;variants:BuiltInVariant[];images:unknown;specs:unknown}>;
+ const rows=await db().query('SELECT slug,price_mad AS "priceMad",stock,enabled,variants,images,specs,spec_groups AS "specGroups",color_images AS "colorImages" FROM lhawta_catalog_overrides') as Array<{slug:string;priceMad:number;stock:number;enabled:boolean;variants:BuiltInVariant[];images:unknown;specs:unknown;specGroups:unknown;colorImages:unknown}>;
  const bySlug=new Map(rows.map(r=>[r.slug,r]));
  return Object.values(storeProducts).map(p=>{
   const saved=bySlug.get(p.slug),stored=saved?.variants?.length?saved.variants:defaultVariants(p.slug),variants=opts.raw?stored:stored.map(v=>applyPromo(v));
   const lowest=variants.reduce((a,b)=>a.priceMad<=b.priceMad?a:b);
   const compareAt=lowest.compareAtPriceMad;
-  return {slug:p.slug,name:p.name,brand:p.brand,category:p.category,image:p.gallery[0],price:moneyMad(lowest.priceMad),oldPrice:compareAt&&compareAt>lowest.priceMad?moneyMad(compareAt):undefined,variants,enabled:saved?.enabled??true,images:Array.isArray(saved?.images)?(saved.images as unknown[]).filter((item):item is string=>typeof item==="string"):[],originalImages:[0,1,2,3].map(view=>"/api/product-image/"+p.slug+"?view="+view+"&source=original"),specs:cleanSpecList(saved?.specs),originalSpecs:originalSpecLines(p.slug),customized:Boolean(saved?.variants?.length)};
+  return {slug:p.slug,name:p.name,brand:p.brand,category:p.category,image:p.gallery[0],price:moneyMad(lowest.priceMad),oldPrice:compareAt&&compareAt>lowest.priceMad?moneyMad(compareAt):undefined,variants,enabled:saved?.enabled??true,images:Array.isArray(saved?.images)?(saved.images as unknown[]).filter((item):item is string=>typeof item==="string"):[],originalImages:[0,1,2,3].map(view=>"/api/product-image/"+p.slug+"?view="+view+"&source=original"),colorImages:cleanColorImages(saved?.colorImages),specGroups:savedSpecGroups(saved),originalSpecGroups:cleanSpecGroups(p.specs),customized:Boolean(saved?.variants?.length)};
  });
 }
-// Specs of a built-in product: the original grouped sheet flattened to "Label : value" lines, or the list saved in the admin (null = original).
-export const BUILTIN_SPEC_MAX=24;
-function cleanSpecList(value:unknown):string[]|null{
- if(!Array.isArray(value))return null;
- const list=value.filter((s):s is string=>typeof s==="string").map(s=>s.trim().slice(0,100)).filter(Boolean).slice(0,BUILTIN_SPEC_MAX);
- return list.length?list:null;
-}
-function originalSpecLines(slug:string):string[]{
- const p=storeProducts[slug];if(!p)return[];
- return p.specs.flatMap(group=>group.rows.map(row=>(row.label+" : "+row.value).slice(0,100))).slice(0,BUILTIN_SPEC_MAX);
+// Specs of a built-in product: the original sheet, or the sections saved in the admin (null = original).
+// Older saves kept a flat "Label : value" list in the specs column; it still shows up as one section.
+function savedSpecGroups(row:{specs?:unknown;specGroups?:unknown}|undefined|null):SpecGroup[]|null{
+ if(!row)return null;
+ const groups=cleanSpecGroups(row.specGroups);
+ if(groups.length)return groups;
+ const legacy=groupsFromFlat(row.specs);
+ return legacy.length?legacy:null;
 }
 export async function saveBuiltInSpecs(slug:string,raw:unknown){
- const p=storeProducts[slug];if(!p||!Array.isArray(raw)||raw.length>BUILTIN_SPEC_MAX*2)throw new Error("INVALID_SPECS");
- const specs=cleanSpecList(raw),priceMad=Number(p.price.replace(/[^0-9]/g,""))||1;
+ const p=storeProducts[slug];if(!p||!Array.isArray(raw))throw new Error("INVALID_SPECS");
+ const groups=cleanSpecGroups(raw),priceMad=Number(p.price.replace(/[^0-9]/g,""))||1;
  await catalogSchema();
- await db().query("INSERT INTO lhawta_catalog_overrides(slug,price_mad,stock,enabled,variants,specs) VALUES($1,$2,0,true,'[]'::jsonb,$3::jsonb) ON CONFLICT(slug) DO UPDATE SET specs=EXCLUDED.specs,updated_at=now()",[slug,priceMad,specs?JSON.stringify(specs):null]);
+ await db().query("INSERT INTO lhawta_catalog_overrides(slug,price_mad,stock,enabled,variants,spec_groups,specs) VALUES($1,$2,0,true,'[]'::jsonb,$3::jsonb,NULL) ON CONFLICT(slug) DO UPDATE SET spec_groups=EXCLUDED.spec_groups,specs=NULL,updated_at=now()",[slug,priceMad,groups.length?JSON.stringify(groups):null]);
 }
-export async function findBuiltInSpecs(slug:string):Promise<string[]|null>{
+export async function findBuiltInSpecGroups(slug:string):Promise<SpecGroup[]|null>{
  await catalogSchema();
- const rows=await db().query("SELECT specs FROM lhawta_catalog_overrides WHERE slug=$1 LIMIT 1",[slug]) as Array<{specs:unknown}>;
- return cleanSpecList(rows[0]?.specs);
+ const rows=await db().query('SELECT specs,spec_groups AS "specGroups" FROM lhawta_catalog_overrides WHERE slug=$1 LIMIT 1',[slug]) as Array<{specs:unknown;specGroups:unknown}>;
+ return savedSpecGroups(rows[0]);
 }
 // Images chosen in the admin for a built-in product: https links (uploaded files) or a reference to one of the original manufacturer images.
 const ORIGINAL_IMAGE_RE=/^\/api\/product-image\/([a-z0-9-]+)\?view=([0-3])&source=original$/;
@@ -121,12 +124,26 @@ function parseBuiltInImages(slug:string,value:unknown):string[]{
   throw new Error("INVALID_IMAGES");
  });
 }
-// An empty list means "back to the original images".
-export async function saveBuiltInImages(slug:string,rawImages:unknown){
+// An empty list means "back to the original images". Photos per colour are only touched when they are sent.
+export async function saveBuiltInImages(slug:string,rawImages:unknown,rawColorImages?:unknown){
  const p=storeProducts[slug];if(!p)throw new Error("INVALID_IMAGES");
  const images=parseBuiltInImages(slug,rawImages),priceMad=Number(p.price.replace(/[^0-9]/g,""))||1;
  await catalogSchema();
- await db().query("INSERT INTO lhawta_catalog_overrides(slug,price_mad,stock,enabled,variants,images) VALUES($1,$2,0,true,'[]'::jsonb,$3::jsonb) ON CONFLICT(slug) DO UPDATE SET images=EXCLUDED.images,updated_at=now()",[slug,priceMad,JSON.stringify(images)]);
+ if(rawColorImages===undefined){
+  await db().query("INSERT INTO lhawta_catalog_overrides(slug,price_mad,stock,enabled,variants,images) VALUES($1,$2,0,true,'[]'::jsonb,$3::jsonb) ON CONFLICT(slug) DO UPDATE SET images=EXCLUDED.images,updated_at=now()",[slug,priceMad,JSON.stringify(images)]);
+  return;
+ }
+ const saved=await db().query("SELECT variants FROM lhawta_catalog_overrides WHERE slug=$1 LIMIT 1",[slug]) as Array<{variants:unknown}>;
+ const colors=new Set<string>(p.colors);
+ if(Array.isArray(saved[0]?.variants))for(const v of saved[0].variants as Array<{color?:unknown}>)if(typeof v.color==="string")colors.add(v.color);
+ const colorImages=cleanColorImages(rawColorImages,[...colors]);
+ await db().query("INSERT INTO lhawta_catalog_overrides(slug,price_mad,stock,enabled,variants,images,color_images) VALUES($1,$2,0,true,'[]'::jsonb,$3::jsonb,$4::jsonb) ON CONFLICT(slug) DO UPDATE SET images=EXCLUDED.images,color_images=EXCLUDED.color_images,updated_at=now()",[slug,priceMad,JSON.stringify(images),JSON.stringify(colorImages)]);
+}
+export async function findBuiltInMedia(slug:string):Promise<{images:string[];colorImages:Record<string,string[]>}>{
+ await catalogSchema();
+ const rows=await db().query('SELECT images,color_images AS "colorImages" FROM lhawta_catalog_overrides WHERE slug=$1 LIMIT 1',[slug]) as Array<{images:unknown;colorImages:unknown}>;
+ const images=rows[0]?.images;
+ return {images:Array.isArray(images)?images.filter((item):item is string=>typeof item==="string"):[],colorImages:cleanColorImages(rows[0]?.colorImages)};
 }
 export async function findBuiltInImages(slug:string):Promise<string[]>{
  await catalogSchema();
@@ -147,7 +164,7 @@ export async function findBuiltInOverride(slug:string){
 
 export async function listCustomProducts(opts:{raw?:boolean}={}):Promise<CustomCatalogProduct[]>{
  await catalogSchema();
- const rows=await db().query('SELECT slug,category_slug AS "categorySlug",brand,name,image,images,price_mad AS "priceMad",badge,specs,stock,variants,created_at::text AS "createdAt" FROM lhawta_custom_products WHERE enabled=true ORDER BY created_at DESC') as Array<Record<string,unknown>>;
+ const rows=await db().query('SELECT slug,category_slug AS "categorySlug",brand,name,image,images,price_mad AS "priceMad",badge,specs,spec_groups AS "specGroups",color_images AS "colorImages",stock,variants,created_at::text AS "createdAt" FROM lhawta_custom_products WHERE enabled=true ORDER BY created_at DESC') as Array<Record<string,unknown>>;
  return rows.map(row=>{
   const categorySlug=String(row.categorySlug),category=catalogs[categorySlug];
   const storedVariants=Array.isArray(row.variants)?row.variants as CatalogVariant[]:[];
@@ -159,7 +176,7 @@ export async function listCustomProducts(opts:{raw?:boolean}={}):Promise<CustomC
   const compareAt=cheapest?.compareAtPriceMad;
   const sale=typeof compareAt==="number"&&compareAt>priceMad;
   const money=(v:number)=>moneyMad(v);
-  return {brand:String(row.brand),name:String(row.name),image:images[0]||String(row.image),images,price:money(priceMad),old:sale?money(compareAt):undefined,rating:"Nouveau",specs:Array.isArray(row.specs)?row.specs as string[]:[],badge:row.badge?String(row.badge):sale?"Promo":undefined,stock:Number(row.stock)>0,variants,categorySlug,categoryTitle:category?.title||categorySlug,detailSlug:undefined,productSlug:String(row.slug),createdAt:String(row.createdAt),stockCount:Number(row.stock)} as CustomCatalogProduct;
+  return {brand:String(row.brand),name:String(row.name),image:images[0]||String(row.image),images,price:money(priceMad),old:sale?money(compareAt):undefined,rating:"Nouveau",specs:Array.isArray(row.specs)?row.specs as string[]:[],specGroups:savedSpecGroups(row)||[],colorImages:cleanColorImages(row.colorImages),badge:row.badge?String(row.badge):sale?"Promo":undefined,stock:Number(row.stock)>0,variants,categorySlug,categoryTitle:category?.title||categorySlug,detailSlug:undefined,productSlug:String(row.slug),createdAt:String(row.createdAt),stockCount:Number(row.stock)} as CustomCatalogProduct;
  });
 }
 function parseCustomInput(input:Record<string,unknown>){
@@ -171,26 +188,29 @@ function parseCustomInput(input:Record<string,unknown>){
  const images=(rawImages.length?rawImages:[input.image]).map(value=>typeof value==="string"?value.trim().slice(0,2000):"");
  const image=images[0]||"";
  const badge=typeof input.badge==="string"?input.badge.trim().slice(0,40):"";
- const specs=Array.isArray(input.specs)?input.specs.filter((s):s is string=>typeof s==="string").map(s=>s.trim().slice(0,100)).filter(Boolean).slice(0,8):[];
  const variants=parseVariants(input.variants);
+ // Sections are the source of truth; the flat list (used on product cards) is derived from them.
+ const specGroups=Array.isArray(input.specGroups)?cleanSpecGroups(input.specGroups):groupsFromFlat(input.specs);
+ const specs=flattenSpecGroups(specGroups);
+ const colorImages=cleanColorImages(input.colorImages,variants.map(v=>v.color));
  if(!category||brand.length<1||name.length<2||images.length<1||images.length>8||images.some(value=>!/^https:\/\//i.test(value))||specs.length>8)throw new Error("INVALID_PRODUCT");
- return {categorySlug,brand,name,images,image,badge,specs,variants};
+ return {categorySlug,brand,name,images,image,badge,specs,specGroups,colorImages,variants};
 }
 export async function createCustomProduct(input:Record<string,unknown>){
- const {categorySlug,brand,name,images,image,badge,specs,variants}=parseCustomInput(input);
+ const {categorySlug,brand,name,images,image,badge,specs,specGroups,colorImages,variants}=parseCustomInput(input);
  const base=safeSlug(categorySlug+"-"+name);if(base.length<2)throw new Error("INVALID_SLUG");
  const slug=base,priceMad=Math.min(...variants.map(v=>v.priceMad)),stock=variants.reduce((sum,v)=>sum+v.stock,0);
  await catalogSchema();
  await db().query("DELETE FROM lhawta_custom_products WHERE slug=$1 AND deleted_at IS NOT NULL",[slug]);
- const rows=await db().query("INSERT INTO lhawta_custom_products(slug,category_slug,brand,name,image,images,price_mad,badge,specs,stock,variants) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9::jsonb,$10,$11::jsonb) ON CONFLICT(slug) DO NOTHING RETURNING slug",[slug,categorySlug,brand,name,image,JSON.stringify(images),priceMad,badge||null,JSON.stringify(specs),stock,JSON.stringify(variants)]) as Array<{slug:string}>;
+ const rows=await db().query("INSERT INTO lhawta_custom_products(slug,category_slug,brand,name,image,images,price_mad,badge,specs,stock,variants,spec_groups,color_images) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9::jsonb,$10,$11::jsonb,$12::jsonb,$13::jsonb) ON CONFLICT(slug) DO NOTHING RETURNING slug",[slug,categorySlug,brand,name,image,JSON.stringify(images),priceMad,badge||null,JSON.stringify(specs),stock,JSON.stringify(variants),JSON.stringify(specGroups),JSON.stringify(colorImages)]) as Array<{slug:string}>;
  if(!rows.length)throw new Error("PRODUCT_EXISTS");return slug;
 }
 export async function updateCustomProduct(slug:string,input:Record<string,unknown>){
  if(!slug)throw new Error("PRODUCT_NOT_FOUND");
- const {categorySlug,brand,name,images,image,badge,specs,variants}=parseCustomInput(input);
+ const {categorySlug,brand,name,images,image,badge,specs,specGroups,colorImages,variants}=parseCustomInput(input);
  const priceMad=Math.min(...variants.map(v=>v.priceMad)),stock=variants.reduce((sum,v)=>sum+v.stock,0);
  await catalogSchema();
- const rows=await db().query("UPDATE lhawta_custom_products SET category_slug=$2,brand=$3,name=$4,image=$5,images=$6::jsonb,price_mad=$7,badge=$8,specs=$9::jsonb,stock=$10,variants=$11::jsonb WHERE slug=$1 RETURNING slug",[slug,categorySlug,brand,name,image,JSON.stringify(images),priceMad,badge||null,JSON.stringify(specs),stock,JSON.stringify(variants)]) as Array<{slug:string}>;
+ const rows=await db().query("UPDATE lhawta_custom_products SET category_slug=$2,brand=$3,name=$4,image=$5,images=$6::jsonb,price_mad=$7,badge=$8,specs=$9::jsonb,stock=$10,variants=$11::jsonb,spec_groups=$12::jsonb,color_images=$13::jsonb WHERE slug=$1 RETURNING slug",[slug,categorySlug,brand,name,image,JSON.stringify(images),priceMad,badge||null,JSON.stringify(specs),stock,JSON.stringify(variants),JSON.stringify(specGroups),JSON.stringify(colorImages)]) as Array<{slug:string}>;
  if(!rows.length)throw new Error("PRODUCT_NOT_FOUND");
 }
 export type StockItem={slug:string;variant:string;color:string;quantity:number};
@@ -236,12 +256,12 @@ export async function adjustStock(items:StockItem[],direction:1|-1){
 }
 export async function listReferencedImageUrls(){
  await catalogSchema();
- const rows=await db().query("SELECT image,images FROM lhawta_custom_products") as Array<{image:string|null;images:unknown}>;
+ const rows=await db().query('SELECT image,images,color_images AS "colorImages" FROM lhawta_custom_products') as Array<{image:string|null;images:unknown;colorImages:unknown}>;
  const urls=new Set<string>();
- for(const row of rows){if(row.image)urls.add(row.image);if(Array.isArray(row.images))for(const item of row.images)if(typeof item==="string")urls.add(item);}
+ for(const row of rows){if(row.image)urls.add(row.image);if(Array.isArray(row.images))for(const item of row.images)if(typeof item==="string")urls.add(item);for(const url of allColorImageUrls(row.colorImages))urls.add(url);}
  // Photos chosen for built-in products are in use too: the cleanup must never delete them.
- const overrides=await db().query("SELECT images FROM lhawta_catalog_overrides") as Array<{images:unknown}>;
- for(const row of overrides)if(Array.isArray(row.images))for(const item of row.images)if(typeof item==="string")urls.add(item);
+ const overrides=await db().query("SELECT images,color_images AS \"colorImages\" FROM lhawta_catalog_overrides") as Array<{images:unknown;colorImages:unknown}>;
+ for(const row of overrides){if(Array.isArray(row.images))for(const item of row.images)if(typeof item==="string")urls.add(item);for(const url of allColorImageUrls(row.colorImages))urls.add(url)}
  return urls;
 }
 export type TrashedProduct={slug:string;brand:string;name:string;image:string;deletedAt:string};

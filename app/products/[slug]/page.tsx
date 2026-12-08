@@ -1,11 +1,11 @@
 import {cache} from "react";
 import type {Metadata} from "next";
 import {notFound} from "next/navigation";
-import StoreProductDetail from "@/components/StoreProductDetail";
-import CatalogProductDetail from "@/components/CatalogProductDetail";
+import ProductDetail from "@/components/ProductDetail";
+import {viewFromCatalogProduct,viewFromStoreProduct} from "@/lib/product-view";
 import {featuredProductSlugs,getStoreProduct} from "@/lib/store-products";
 import {allCatalogProductSlugs,getCatalogProductBySlug} from "@/lib/category-catalogs";
-import {getCustomProductBySlug,findBuiltInImages,findBuiltInSpecs} from "@/lib/catalog-admin";
+import {getCustomProductBySlug,findBuiltInImages,findBuiltInSpecGroups} from "@/lib/catalog-admin";
 
 export function generateStaticParams(){return [...new Set([...featuredProductSlugs,...allCatalogProductSlugs])].map(slug=>({slug}))}
 export const dynamicParams=true;
@@ -44,10 +44,10 @@ export async function generateMetadata({params}:{params:Promise<{slug:string}>})
 
 export default async function ProductPage({params}:{params:Promise<{slug:string}>}){
  const {slug}=await params;const storeProduct=getStoreProduct(slug);
- if(storeProduct){let specsOverride:string[]|null=null;try{specsOverride=await findBuiltInSpecs(slug)}catch{}return <StoreProductDetail product={storeProduct} specsOverride={specsOverride}/>}
+ if(storeProduct){let groups=null;try{groups=await findBuiltInSpecGroups(slug)}catch{}return <ProductDetail view={viewFromStoreProduct(storeProduct,groups)}/>}
  const catalogProduct=getCatalogProductBySlug(slug);
- if(catalogProduct)return <CatalogProductDetail product={catalogProduct}/>;
+ if(catalogProduct)return <ProductDetail view={viewFromCatalogProduct(catalogProduct)}/>;
  const custom=await customProduct(slug);
- if(custom)return <CatalogProductDetail product={custom}/>;
+ if(custom)return <ProductDetail view={viewFromCatalogProduct(custom)}/>;
  notFound();
 }

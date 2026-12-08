@@ -1,3 +1,4 @@
+import type {SpecGroup} from "@/lib/product-content";
 export type CatalogVariant={storage:string;color:string;priceMad:number;compareAtPriceMad?:number|null;stock:number;promoStart?:string|null;promoEnd?:string|null};
 
 export type CategoryProduct={
@@ -12,6 +13,8 @@ export type CategoryProduct={
   badge?:string;
   stock?:boolean;
   variants?:CatalogVariant[];
+  specGroups?:SpecGroup[];
+  colorImages?:Record<string,string[]>;
 };
 
 export type CatalogDefinition={
