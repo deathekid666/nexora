@@ -58,7 +58,15 @@ export default function ProductDetail({view,related=[]}:{view:ProductView;relate
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[options,storage,color]);
 
-  const gallery=imagesForColor(colorImages,color,images);
+  // Photos not yet assigned to a colour belong to the product's first colour (its default photos).
+  const firstColor=view.options[0]?.color||"";
+  const linked=useMemo(()=>{
+    const any=Object.values(colorImages||{}).some(list=>list.length>0);
+    return any||!firstColor||!images.length?colorImages:{[firstColor]:images};
+  },[colorImages,images,firstColor]);
+  const ownPhotos=imagesForColor(linked,color,[]).length>0;
+  const linkedColors=Object.keys(linked).filter(name=>linked[name].length>0);
+  const gallery=imagesForColor(linked,color,images);
   const selectedImage=gallery[imageIndex]||gallery[0];
   const chooseStorage=(st:string)=>{
     setStorage(st);
@@ -110,6 +118,7 @@ export default function ProductDetail({view,related=[]}:{view:ProductView;relate
             <FavoriteButton className="pdetail-heart" slug={view.favoriteSlug} size={19} label={"Ajouter "+view.name+" aux favoris"}/>
             <div key={selectedImage} className={styles.fade} style={{display:"contents"}}><ProductVisual src={selectedImage} alt={view.name+(color?" "+color:"")}/></div>
           </div>
+          {!ownPhotos&&color&&linkedColors.length>0&&<p className={styles.photoNote}>Photos {linkedColors.join(", ")} affichées pour l’instant : les photos {color} arrivent bientôt.</p>}
           {gallery.length>1&&<div className="pdetail-thumbs">{gallery.map((src,index)=>(
             <button key={src} type="button" className={(index===imageIndex?"active ":"")+styles.thumb} onClick={()=>setImageIndex(index)} aria-label={"Afficher l’image "+(index+1)}><ProductVisual src={src} alt={view.name+" vue "+(index+1)}/></button>
           ))}</div>}
