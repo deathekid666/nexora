@@ -1,10 +1,11 @@
 "use client";
-import {useEffect,useRef,useState,type ChangeEvent,type FormEvent} from "react";
-import {ArrowDown,ArrowUp,ImagePlus,Plus,Trash2,X} from "lucide-react";
+import {useEffect,useMemo,useRef,useState,type ChangeEvent,type FormEvent} from "react";
+import {ArrowDown,ArrowUp,ImagePlus,Images,Plus,Trash2,Wand2,X} from "lucide-react";
 import {checkImages,uploadImages} from "@/lib/image-upload";
 import {catalogs,type CatalogVariant} from "@/lib/category-catalogs";
 import {SPEC_LIMITS,cleanSpecGroups,colorKey,groupsFromFlat,sameSpecGroups,type SpecGroup,type SpecRow} from "@/lib/product-content";
 import {colorSwatch} from "@/lib/color-swatch";
+import {bestColorFor,dominantColor,type RGB} from "@/lib/image-color";
 import StoreHeader from "@/components/StoreHeader";
 import {compareAtFromPercent,discountPercent,formatPromoDate,promoStatus} from "@/lib/promo";
 import styles from "@/app/admin/catalog/catalog-admin.module.css";
@@ -57,10 +58,31 @@ const colorAdd=(map:ColorMap,color:string,urls:string[])=>colorSet(map,color,[..
 const colorRemove=(map:ColorMap,color:string,index:number)=>colorSet(map,color,colorList(map,color).filter((_,i)=>i!==index));
 const colorFirst=(map:ColorMap,color:string,index:number)=>{const list=colorList(map,color);return colorSet(map,color,[list[index],...list.filter((_,i)=>i!==index)])};
 const colorsOnly=(map:ColorMap,colors:string[])=>{let next:ColorMap={};for(const c of colors){const list=colorList(map,c);if(list.length)next=colorSet(next,c,list)}return next};
-function ColorPhotos({colors,map,busy,onAdd,onRemove,onFirst}:{colors:string[];map:ColorMap;busy:boolean;onAdd:(color:string,count:number)=>void;onRemove:(color:string,index:number)=>void;onFirst:(color:string,index:number)=>void}){
+function ColorPhotos({colors,map,pool,busy,onAdd,onPick,onRemove,onFirst}:{colors:string[];map:ColorMap;pool:string[];busy:boolean;onAdd:(color:string,count:number)=>void;onPick:(color:string,urls:string[])=>void;onRemove:(color:string,index:number)=>void;onFirst:(color:string,index:number)=>void}){
+ const [openColor,setOpenColor]=useState<string|null>(null),[tones,setTones]=useState<Record<string,RGB|null>>({}),[autoNote,setAutoNote]=useState("");
+ const choices=useMemo(()=>[...new Set(pool.filter(Boolean))],[pool]);
+ useEffect(()=>{
+  let live=true;
+  choices.forEach(url=>dominantColor(url).then(tone=>{if(live)setTones(cur=>url in cur?cur:{...cur,[url]:tone})}));
+  return()=>{live=false};
+ },[choices]);
  if(!colors.length)return <p className={styles.specsHelp}>Ajoutez d’abord une couleur dans « Options et prix » : elle apparaît ici.</p>;
- return <div className={styles.colorPhotos}>{colors.map(color=>{const urls=colorList(map,color),swatch=colorSwatch(color);return <article className={styles.colorCard} key={color}>
-  <div className={styles.colorHead}>{swatch&&<span className={styles.colorDot} style={{background:swatch}} aria-hidden="true"/>}<strong>{color}</strong><span>{urls.length?urls.length+" photo"+(urls.length>1?"s":""):"Photos générales du produit"}</span><button type="button" className={styles.secondaryButton} disabled={busy||urls.length>=8} onClick={()=>onAdd(color,urls.length)}><ImagePlus size={15}/>Ajouter</button></div>
+ const guess=(url:string)=>bestColorFor(tones[url],colors);
+ const autoLink=()=>{
+  let linked=0;
+  for(const color of colors){
+   if(colorList(map,color).length)continue;
+   const urls=choices.filter(url=>guess(url)===color);
+   if(urls.length){onPick(color,urls);linked+=urls.length}
+  }
+  setAutoNote(linked?linked+" photo"+(linked>1?"s":"")+" associée"+(linked>1?"s":"")+" automatiquement. Vérifiez puis enregistrez.":"Aucune correspondance sûre : choisissez les photos à la main.");
+ };
+ const analysed=choices.length>0&&choices.every(url=>url in tones);
+ return <div className={styles.colorPhotos}>
+  {choices.length>0&&<div className={styles.autoLink}><button type="button" className={styles.secondaryButton} disabled={busy||!analysed} onClick={autoLink}><Wand2 size={16}/>{analysed?"Associer automatiquement":"Analyse des couleurs…"}</button><span role="status">{autoNote||"Reconnaît la couleur de chaque photo et la range dans la bonne couleur."}</span></div>}
+  {colors.map(color=>{const urls=colorList(map,color),swatch=colorSwatch(color),open=openColor===color,free=choices.filter(u=>!urls.includes(u)).sort((x,y)=>Number(guess(y)===color)-Number(guess(x)===color));return <article className={styles.colorCard} key={color}>
+  <div className={styles.colorHead}>{swatch&&<span className={styles.colorDot} style={{background:swatch}} aria-hidden="true"/>}<strong>{color}</strong><span>{urls.length?urls.length+" photo"+(urls.length>1?"s":""):"Photos générales du produit"}</span>{free.length>0&&<button type="button" className={styles.secondaryButton} aria-expanded={open} disabled={busy} onClick={()=>setOpenColor(open?null:color)}><Images size={16}/>Choisir parmi les photos du produit</button>}<button type="button" className={styles.secondaryButton} disabled={busy||urls.length>=8} onClick={()=>onAdd(color,urls.length)}><ImagePlus size={15}/>Ajouter</button></div>
+  {open&&<div className={styles.pickGrid} role="group" aria-label={"Photos disponibles pour "+color}>{free.map(url=>{const mine=guess(url)===color,other=guess(url);return <button type="button" key={url} className={styles.pickItem} data-match={mine} onClick={()=>onPick(color,[url])} title={mine?"Cette photo semble correspondre à "+color:other?"Semble être "+other:"Ajouter à "+color}><img src={url} alt=""/>{mine&&<em>Suggérée</em>}{!mine&&other&&<small>{other}</small>}</button>})}</div>}
   {urls.length>0&&<div className={styles.colorThumbs}>{urls.map((url,i)=><div className={styles.colorThumb} key={url}><img src={url} alt={color+", photo "+(i+1)}/><div>{i>0&&<button type="button" aria-label={"Mettre la photo "+(i+1)+" de "+color+" en premier"} title="Mettre en premier" onClick={()=>onFirst(color,i)}><ArrowUp size={14}/></button>}<button type="button" aria-label={"Retirer la photo "+(i+1)+" de "+color} title="Retirer" onClick={()=>onRemove(color,i)}><X size={14}/></button></div></div>)}</div>}
  </article>})}</div>;
 }
@@ -281,7 +303,7 @@ const colorTarget=useRef<{color:string;count:number;apply:(color:string,urls:str
  <div className={styles.field+" "+styles.wide}>
   <span className={styles.specsLabel} id="color-photos-label">Photos par couleur</span>
   <p className={styles.specsHelp}>Sur la fiche, le client choisit une couleur et voit ses photos. Une couleur sans photo affiche les photos générales du produit.</p>
-  <ColorPhotos colors={uniqueColors(variants)} map={colorImages} busy={busy||uploadingImages} onAdd={(c,n)=>pickColorPhotos(c,n,(col,urls)=>setColorImages(m=>colorAdd(m,col,urls)))} onRemove={(c,i)=>setColorImages(m=>colorRemove(m,c,i))} onFirst={(c,i)=>setColorImages(m=>colorFirst(m,c,i))}/>
+  <ColorPhotos colors={uniqueColors(variants)} map={colorImages} pool={[...images,...Object.values(colorImages).flat()]} onPick={(c,urls)=>setColorImages(m=>colorAdd(m,c,urls))} busy={busy||uploadingImages} onAdd={(c,n)=>pickColorPhotos(c,n,(col,urls)=>setColorImages(m=>colorAdd(m,col,urls)))} onRemove={(c,i)=>setColorImages(m=>colorRemove(m,c,i))} onFirst={(c,i)=>setColorImages(m=>colorFirst(m,c,i))}/>
  </div>
  <div className={styles.formActions}><button className={styles.primaryButton} disabled={busy} type="submit">{busy?(editingSlug?"Enregistrement…":"Publication…"):editingSlug?"Enregistrer les modifications":"Publier le produit"}</button>{editingSlug&&<button className={styles.secondaryButton} type="button" disabled={busy} onClick={cancelEdit}>Annuler</button>}<span>Les prix de promotion sont affichés sur la fiche produit.</span></div>
  </form></section></div>}
@@ -305,7 +327,7 @@ const colorTarget=useRef<{color:string;count:number;apply:(color:string,urls:str
    {editing.images.length>0?<div className={styles.imageGrid}>{editing.images.map((url,index)=><article className={styles.imageItem} key={url}><img src={url} alt={"Photo "+(index+1)}/><div className={styles.imageItemActions}><button type="button" className={index===0?styles.mainImageButton:styles.setMainButton} disabled={busy||uploadingImages||index===0} onClick={()=>photoMain(index)}>{index===0?"Image principale":"Définir principale"}</button><button type="button" className={styles.imageIconButton} aria-label="Déplacer vers le haut" title="Déplacer vers le haut" disabled={busy||uploadingImages||index===0} onClick={()=>photoMove(index,-1)}><ArrowUp size={15}/></button><button type="button" className={styles.imageIconButton} aria-label="Déplacer vers le bas" title="Déplacer vers le bas" disabled={busy||uploadingImages||index===editing.images.length-1} onClick={()=>photoMove(index,1)}><ArrowDown size={15}/></button><button type="button" className={styles.imageIconButton+" "+styles.deleteImageButton} aria-label="Retirer la photo" title="Retirer la photo" disabled={busy||uploadingImages} onClick={()=>photoRemove(index)}><Trash2 size={15}/></button></div></article>)}</div>:<p className={styles.imageEmpty}>Aucune photo. Ajoutez-en une, restaurez une photo retirée ou revenez aux photos d’origine.</p>}
    {editing.removed.length>0&&<div className={styles.removedImages}><strong>Photos retirées ({editing.removed.length})</strong><span>Restaurez-les tant que vous n’avez pas enregistré ou fermé ce panneau.</span><div className={styles.removedGrid}>{editing.removed.map((url,index)=><article className={styles.removedItem} key={url}><img src={url} alt={"Photo retirée "+(index+1)}/><button type="button" className={styles.restoreButton} disabled={busy||uploadingImages} onClick={()=>photoRestore(url)}>Restaurer</button></article>)}</div></div>}
    <div className={styles.photoPanelHead}><strong>Photos par couleur</strong><span>Le client choisit une couleur sur la fiche et voit ses photos. Sans photo pour une couleur, les photos ci-dessus s’affichent.</span></div>
-   <ColorPhotos colors={uniqueColors(entry.variants)} map={editing.colorImages} busy={busy||uploadingImages} onAdd={(c,n)=>pickColorPhotos(c,n,(col,urls)=>photoChange(st=>({...st,colorImages:colorAdd(st.colorImages,col,urls)})))} onRemove={(c,i)=>photoChange(st=>({...st,colorImages:colorRemove(st.colorImages,c,i)}))} onFirst={(c,i)=>photoChange(st=>({...st,colorImages:colorFirst(st.colorImages,c,i)}))}/>
+   <ColorPhotos colors={uniqueColors(entry.variants)} map={editing.colorImages} pool={[...(editing.images.length?editing.images:p.originalImages),...Object.values(editing.colorImages).flat()]} onPick={(c,urls)=>photoChange(st=>({...st,colorImages:colorAdd(st.colorImages,c,urls)}))} busy={busy||uploadingImages} onAdd={(c,n)=>pickColorPhotos(c,n,(col,urls)=>photoChange(st=>({...st,colorImages:colorAdd(st.colorImages,col,urls)})))} onRemove={(c,i)=>photoChange(st=>({...st,colorImages:colorRemove(st.colorImages,c,i)}))} onFirst={(c,i)=>photoChange(st=>({...st,colorImages:colorFirst(st.colorImages,c,i)}))}/>
    <div className={styles.builtInActions}><button type="button" className={styles.primaryButton} disabled={busy||uploadingImages} onClick={()=>savePhotos(p)}>Enregistrer les photos</button><button type="button" className={styles.secondaryButton} disabled={busy||uploadingImages} onClick={()=>setPhotoEdit(null)}>Annuler</button></div>
   </div>}
   {specEdit?.slug===p.slug&&<div className={styles.photoPanel}>

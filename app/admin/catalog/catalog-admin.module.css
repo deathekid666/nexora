@@ -284,3 +284,14 @@
 .colorQuick button:hover{border-color:#086cff}
 .colorQuick .colorQuickOn{border-color:#086cff;background:#eef4ff}
 .colorQuick .colorClone{margin-left:auto;border-style:dashed;color:#086cff;font-weight:600}
+
+.autoLink{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 12px;border:1.5px dashed var(--line-strong);border-radius:6px;background:#f7faff}
+.autoLink span{font-size:13px;color:#4b5a6e}
+.pickGrid{display:flex;flex-wrap:wrap;gap:10px;padding:10px;border-radius:6px;background:#f4f7fb}
+.pickItem{position:relative;width:96px;height:96px;padding:0;border:2px solid var(--line-strong);border-radius:6px;background:#fff;overflow:hidden;cursor:pointer}
+.pickItem:hover{border-color:#086cff}
+.pickItem:focus-visible{outline:3px solid rgba(8,108,255,.45);outline-offset:2px}
+.pickItem[data-match="true"]{border-color:#1d7a4a}
+.pickItem img{width:100%;height:100%;object-fit:contain;display:block}
+.pickItem em{position:absolute;left:0;right:0;bottom:0;padding:3px 0;background:#1d7a4a;color:#fff;font-size:11px;font-weight:700;font-style:normal;text-align:center}
+.pickItem small{position:absolute;left:0;right:0;bottom:0;padding:3px 0;background:rgba(13,27,46,.75);color:#fff;font-size:11px;text-align:center}
