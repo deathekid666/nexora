@@ -29,6 +29,7 @@ import SiteMotion from "@/components/SiteMotion";
 import { ProductVisual } from "@/components/ProductVisual";
 import FavoriteButton from "@/components/FavoriteButton";
 import { allCatalogProducts } from "@/lib/category-catalogs";
+import BudgetFinder from "@/components/BudgetFinder";
 
 const MOROCCO_BG="https://images.unsplash.com/photo-1539020140153-e479b8c22e70?auto=format&fit=crop&w=2400&q=92";
 const S26_IMG="/api/product-image/galaxy-s26-ultra";
@@ -110,6 +111,8 @@ export default function Home(){
         <div><PackageCheck size={27}/><span><b>Paiement à la livraison</b><small>Espèces ou carte</small></span></div>
         <div><Headphones size={27}/><span><b>Service client réactif</b><small>+212 703 730 086 · WhatsApp</small></span></div>
       </section>
+
+      <BudgetFinder/>
 
       <section className="exact-shell home-category-strip" aria-label="Explorer par catégorie">
         <div className="home-category-intro"><span>EXPLORER LA BOUTIQUE</span><h2>Qu’est-ce qui vous ferait plaisir ?</h2></div>
