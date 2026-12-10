@@ -17,7 +17,7 @@ export default async function ComparePage({
     .split(",")
     .map(v=>v.trim())
     .filter(Boolean)
-    .slice(0,2);
+    .slice(0,4);
 
   let extraProducts:ReturnType<typeof comparableFromCatalogProduct>[]=[];
   try{extraProducts=(await listCustomProducts()).map(comparableFromCatalogProduct);}catch{}
