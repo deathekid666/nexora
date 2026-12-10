@@ -23,3 +23,9 @@
 @keyframes pdfade{from{opacity:.25}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.fade{animation:none}}
 .sections{display:grid;gap:18px}
+.saving{display:block;flex-basis:100%;margin-top:6px;font-style:normal;font-weight:700;font-size:15px;color:#1d7a4a}
+.payline{display:flex;align-items:center;gap:8px;flex-basis:100%;margin:10px 0 0;font-size:14px;color:#3d4d63}
+.payline svg{color:#086cff;flex:none}
+.whatsapp{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:50px;margin-top:10px;border:1.5px solid #25a35a;border-radius:10px;background:#fff;color:#177a43;font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:background .15s,color .15s}
+.whatsapp:hover{background:#25a35a;color:#fff}
+.whatsapp:focus-visible{outline:3px solid rgba(37,163,90,.4);outline-offset:2px}

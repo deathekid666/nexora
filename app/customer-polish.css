@@ -224,3 +224,7 @@
 .pdetail-description-copy>span,.pdetail-section-head>span{font-size:12.5px}
 .pdetail-actions .secondary,.pdetail-bottom-actions button,.pdetail-bottom-actions a{font-size:14px}
 .pdetail-price small{font-size:13px}
+.pdetail-price{flex-wrap:wrap}
+.pdetail-price strong{font-size:42px;letter-spacing:-.02em}
+.pdetail-actions button{height:56px;font-size:16px;box-shadow:0 10px 24px rgba(8,108,255,.28)}
+.pdetail-actions button:disabled{box-shadow:none}

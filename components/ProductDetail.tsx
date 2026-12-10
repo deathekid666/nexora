@@ -2,7 +2,7 @@
 
 import {useEffect,useMemo,useState} from "react";
 import {useRouter} from "next/navigation";
-import {ArrowLeft,BadgeCheck,Check,ChevronRight,PackageCheck,ShieldCheck,ShoppingCart,Star,Truck} from "lucide-react";
+import {ArrowLeft,BadgeCheck,Banknote,Check,ChevronRight,MessageCircle,PackageCheck,ShieldCheck,ShoppingCart,Star,Truck} from "lucide-react";
 import StoreHeader from "@/components/StoreHeader";
 import SiteMotion from "@/components/SiteMotion";
 import FavoriteButton from "@/components/FavoriteButton";
@@ -74,6 +74,15 @@ export default function ProductDetail({view}:{view:ProductView}){
   const stockText=selected&&selected.stock!==null?(selected.stock<1?"Indisponible":selected.stock<=5?"Plus que "+selected.stock+" en stock":selected.stock+" en stock"):null;
   const stockTone=selected&&selected.stock!==null?(selected.stock<1?"out":selected.stock<=5?"low":"ok"):"ok";
 
+  const saved=selected&&selected.compareAtPriceMad&&selected.compareAtPriceMad>selected.priceMad?selected.compareAtPriceMad-selected.priceMad:0;
+  const orderOnWhatsApp=()=>{
+    const lines=["Bonjour LHAWTA, je souhaite commander :","• "+view.brand+" "+view.name];
+    if(storage)lines.push("• Stockage : "+storage);
+    if(color)lines.push("• Couleur : "+color);
+    lines.push("• Prix : "+price,"• Lien : "+window.location.href);
+    window.open("https://wa.me/212703730086?text="+encodeURIComponent(lines.join("\n")),"_blank","noopener,noreferrer");
+  };
+
   const addAndGoToCart=()=>{
     addToCart({slug:view.cartSlug,name:view.name,brand:view.brand,price,variant:storage||"Standard",color:color||"Standard",qty:1,image:gallery[0]});
     router.push("/cart");
@@ -117,6 +126,8 @@ export default function ProductDetail({view}:{view:ProductView}){
             {compareAt&&<del>{compareAt}</del>}
             {discount>0&&<span className="catalog-sale-pill">-{discount}%</span>}
             {discount>0&&selected?.promoEnd&&<small className="catalog-option-stock">Promotion jusqu’au {formatPromoDate(selected.promoEnd)} inclus</small>}
+            {saved>0&&<em className={styles.saving}>Vous économisez {formatMad(saved)}</em>}
+            <p className={styles.payline}><Banknote size={16}/>Paiement à la livraison · livraison partout au Maroc</p>
           </div>
 
           {view.highlights.length>0&&<div className="pdetail-highlight-grid">{view.highlights.map(item=>(
@@ -154,6 +165,7 @@ export default function ProductDetail({view}:{view:ProductView}){
             <button className="primary" type="button" disabled={soldOut} onClick={addAndGoToCart}><ShoppingCart size={17}/>{soldOut?"Indisponible":"Ajouter au panier"}</button>
             {view.compareHref?<a className="secondary compare-action" href={view.compareHref}>Comparer</a>:<a className="secondary" href={view.categoryHref}>Voir d’autres {view.categoryTitle.toLowerCase()}</a>}
           </div>
+          <button type="button" className={styles.whatsapp} onClick={orderOnWhatsApp}><MessageCircle size={18}/>Commander sur WhatsApp</button>
         </aside>
       </section>
 
