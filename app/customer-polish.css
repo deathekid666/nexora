@@ -228,3 +228,7 @@
 .pdetail-price strong{font-size:42px;letter-spacing:-.02em}
 .pdetail-actions button{height:56px;font-size:16px;box-shadow:0 10px 24px rgba(8,108,255,.28)}
 .pdetail-actions button:disabled{box-shadow:none}
+
+.category-swatches{display:flex;align-items:center;gap:6px;margin:10px 0 8px}
+.category-swatches span{width:16px;height:16px;border-radius:50%;border:1px solid rgba(13,27,46,.25);box-shadow:0 0 0 2px #fff inset}
+.category-swatches em{font-style:normal;font-size:12px;font-weight:600;color:#66758a}

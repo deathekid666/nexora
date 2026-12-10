@@ -9,6 +9,7 @@ import {
   Truck,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import {colorSwatch} from "@/lib/color-swatch";
 import {useManagedProductPrices} from "@/lib/use-managed-product-prices";
 import FavoriteButton from "@/components/FavoriteButton";
 import { ProductVisual } from "@/components/ProductVisual";
@@ -204,6 +205,7 @@ export default function CategoryCatalogClient({
                 const custom=product as {createdAt?:string;productSlug?:string};
                 const compareSlug=detailSlug||(custom.createdAt?custom.productSlug:undefined);
                 const managed=priceFor(product);
+                const cardColors=[...new Map(((managed?.variants||(product as {variants?:{color:string}[]}).variants||[]) as {color:string}[]).filter(v=>v.color).map(v=>[v.color.trim().toLowerCase(),v.color.trim()])).values()];
                 const detailHref=`/products/${catalogProductSlug({name:product.name,categorySlug:slug,detailSlug})}`;
                 return (
                   <article className="category-product-card" key={product.name}>
@@ -214,6 +216,7 @@ export default function CategoryCatalogClient({
                       <small>{product.brand}</small>
                       <h2><a href={detailHref} className="product-name-link">{product.name}</a></h2>
                       <div className="category-rating"><Star size={13} fill="currentColor"/><b>{product.rating}</b><span>avis</span></div>
+                      {cardColors.length>1&&<div className="category-swatches" aria-label={"Couleurs : "+cardColors.join(", ")}>{cardColors.slice(0,5).map(c=><span key={c} title={c} style={{background:colorSwatch(c)||"#d5dbe4"}}/>)}{cardColors.length>5&&<em>+{cardColors.length-5}</em>}</div>}
                       <ul>{product.specs.map(spec=><li key={spec}>{spec}</li>)}</ul>
                       <div className="category-delivery"><Truck size={14}/> Livraison disponible</div>
                       <div className="category-price"><strong>{managed?.price||product.price}</strong>{(managed?.oldPrice||product.old)&&<del>{managed?.oldPrice||product.old}</del>}</div>
