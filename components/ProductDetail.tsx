@@ -18,7 +18,9 @@ import styles from "./ProductDetail.module.css";
 const unique=(list:string[])=>[...new Set(list)];
 
 // The single product page: storage cards, colour chips that switch the photos, then the spec sections.
-export default function ProductDetail({view}:{view:ProductView}){
+export type RelatedProduct={href:string;name:string;price:string;image:string};
+
+export default function ProductDetail({view,related=[]}:{view:ProductView;related?:RelatedProduct[]}){
   const router=useRouter();
   const [options,setOptions]=useState<ViewOption[]>(view.options);
   const [images,setImages]=useState(view.images);
@@ -197,6 +199,16 @@ export default function ProductDetail({view}:{view:ProductView}){
             </article>
           ))}
         </div>
+      </section>}
+
+      {related.length>0&&<section className={"exact-shell "+styles.related}>
+        <h2>Produits similaires</h2>
+        <div className={styles.relatedGrid}>{related.map(r=>(
+          <a key={r.href} href={r.href} className={styles.relatedCard}>
+            <span className={styles.relatedImg}><ProductVisual src={r.image} alt={r.name}/></span>
+            <b>{r.name}</b><small>{r.price}</small>
+          </a>
+        ))}</div>
       </section>}
 
       <section className="pdetail-bottom exact-shell">
