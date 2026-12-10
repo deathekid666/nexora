@@ -58,12 +58,8 @@ export default function ProductDetail({view,related=[]}:{view:ProductView;relate
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[options,storage,color]);
 
-  // Photos not yet assigned to a colour belong to the product's first colour (its default photos).
-  const firstColor=view.options[0]?.color||"";
-  const linked=useMemo(()=>{
-    const any=Object.values(colorImages||{}).some(list=>list.length>0);
-    return any||!firstColor||!images.length?colorImages:{[firstColor]:images};
-  },[colorImages,images,firstColor]);
+  // Only photos you assigned to a colour in the admin are tied to it; nothing is guessed.
+  const linked=colorImages||{};
   const ownPhotos=imagesForColor(linked,color,[]).length>0;
   const linkedColors=Object.keys(linked).filter(name=>linked[name].length>0);
   const gallery=imagesForColor(linked,color,images);
