@@ -8,7 +8,10 @@ import StoreHeader from "@/components/StoreHeader";
 import SiteMotion from "@/components/SiteMotion";
 import FavoriteButton from "@/components/FavoriteButton";
 import { ProductVisual } from "@/components/ProductVisual";
-import { searchStoreProducts } from "@/lib/product-search";
+import { customToSearchProduct, searchStoreProducts } from "@/lib/product-search";
+import { listCustomProducts } from "@/lib/catalog-admin";
+
+export const dynamic="force-dynamic";
 
 export default async function SearchPage({
   searchParams,
@@ -18,7 +21,9 @@ export default async function SearchPage({
   const params=await searchParams;
   const raw=Array.isArray(params.q)?params.q[0]:params.q;
   const query=(raw||"").trim();
-  const products=query?searchStoreProducts(query):[];
+  let extra:ReturnType<typeof customToSearchProduct>[]=[];
+  try{extra=(await listCustomProducts()).map(customToSearchProduct)}catch{}
+  const products=query?searchStoreProducts(query,extra):[];
 
   return (
     <main className="exact-page search-page">

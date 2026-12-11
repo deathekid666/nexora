@@ -106,13 +106,32 @@ function catalogToSearchProduct(product:AllCatalogProduct):SearchProduct{
 
 export const searchableProducts:SearchProduct[]=allCatalogProducts.map(catalogToSearchProduct);
 
-export function searchStoreProducts(query:string){
+// Products published from the admin: searchable by name, brand, category, spec sections, colours and storage.
+export function customToSearchProduct(product:AllCatalogProduct):SearchProduct{
+  const base=catalogToSearchProduct(product);
+  const variants=(product as {variants?:{storage:string;color:string}[]}).variants||[];
+  const extra=[
+    ...(product.specGroups||[]).flatMap(group=>[group.title,...group.rows.flatMap(row=>[row.label,row.value])]),
+    ...variants.flatMap(v=>[v.storage,v.color]),
+  ];
+  return {
+    ...base,
+    image:product.images?.[0]||product.image,
+    compareSlug:product.productSlug,
+    searchText:[base.searchText,...extra].join(" "),
+  };
+}
+
+export function searchStoreProducts(query:string,extra:SearchProduct[]=[]){
   const normalized=normalize(query);
   if(!normalized) return [];
 
   const terms=normalized.split(/\s+/).filter(Boolean);
 
-  return searchableProducts
+  const known=new Set(searchableProducts.map(p=>p.slug));
+  const pool=[...extra.filter(p=>!known.has(p.slug)),...searchableProducts];
+
+  return pool
     .map(product=>{
       const haystack=normalize(product.searchText);
       const compactHaystack=haystack.replace(/\s+/g,"");

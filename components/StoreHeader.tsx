@@ -25,7 +25,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { CART_EVENT, cartCount, cartTotal, formatDh, readCart, type CartItem } from "@/lib/cart-client";
 import { FAVORITES_EVENT, readFavorites } from "@/lib/favorites-client";
-import { searchStoreProducts } from "@/lib/product-search";
+import { searchStoreProducts, type SearchProduct } from "@/lib/product-search";
 
 const categories=[
   {label:"Smartphones",href:"/category/smartphones",icon:Smartphone},
@@ -81,7 +81,13 @@ export default function StoreHeader(){
 
   const count=useMemo(()=>cartCount(cart),[cart]);
   const total=useMemo(()=>cartTotal(cart),[cart]);
-  const suggestions=useMemo(()=>query.trim()?searchStoreProducts(query).slice(0,5):[],[query]);
+  const [published,setPublished]=useState<SearchProduct[]>([]);
+  useEffect(()=>{
+    let live=true;
+    fetch("/api/search-products").then(r=>r.ok?r.json():null).then(d=>{if(live&&Array.isArray(d?.products))setPublished(d.products)}).catch(()=>{});
+    return()=>{live=false};
+  },[]);
+  const suggestions=useMemo(()=>query.trim()?searchStoreProducts(query,published).slice(0,5):[],[query,published]);
 
   return (
     <header className="exact-header">
