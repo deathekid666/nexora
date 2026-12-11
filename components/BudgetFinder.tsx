@@ -40,7 +40,10 @@ export default function BudgetFinder(){
      <input inputMode="numeric" value={budget?budget.toLocaleString("fr-FR").replace(/ | /g," "):""} onChange={e=>setAmount(e.target.value)} aria-describedby="budget-unit"/>
      <b id="budget-unit">DH</b>
     </label>
-    <input className={styles.range} type="range" min={MIN} max={MAX} step={STEP} value={Math.min(MAX,Math.max(MIN,budget))} onChange={e=>setBudget(Number(e.target.value))} aria-label="Ajuster le budget"/>
+    <div className={styles.slider}>
+     <input className={styles.range} type="range" min={MIN} max={MAX} step={STEP} value={Math.min(MAX,Math.max(MIN,budget))} onChange={e=>setBudget(Number(e.target.value))} aria-label="Ajuster le budget" style={{"--pct":((Math.min(MAX,Math.max(MIN,budget))-MIN)/(MAX-MIN)*100)+"%"} as React.CSSProperties}/>
+     <div className={styles.scale} aria-hidden="true">{[1000,5000,10000,15000,20000].map(v=><span key={v} style={{left:"calc(13px + (100% - 26px) * "+((v-MIN)/(MAX-MIN))+")"}}>{v/1000}k</span>)}</div>
+    </div>
     <div className={styles.quick}>{QUICK.map(v=><button type="button" key={v} data-on={budget===v} onClick={()=>setBudget(v)}>{dh(v)}</button>)}</div>
     {categories.length>1&&<div className={styles.cats} role="group" aria-label="Catégorie">
      <button type="button" data-on={category==="all"} onClick={()=>setCategory("all")}>Tout</button>
@@ -61,6 +64,7 @@ export default function BudgetFinder(){
         <small>{p.brand}</small><strong>{p.name}</strong>
         {p.specs.length>0&&<span className={styles.specs}>{p.specs.slice(0,2).join(" · ")}</span>}
         <span className={styles.priceRow}><b>{dh(p.price)}</b><i>{budget-p.price>0?"Il vous reste "+dh(budget-p.price):"Pile dans votre budget"}</i></span>
+        <span className={styles.bar} role="img" aria-label={Math.round(p.price/budget*100)+" % du budget"}><u style={{width:Math.min(100,p.price/budget*100)+"%"}}/></span>
        </span>
       </a>
      ))}</div>
