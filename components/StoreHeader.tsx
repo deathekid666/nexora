@@ -121,7 +121,7 @@ export default function StoreHeader(){
                 value={query}
                 onChange={event=>{setQuery(event.target.value);setSearchOpen(true);}}
                 onKeyDown={event=>{if(event.key==="Escape") setSearchOpen(false);}}
-                placeholder={compactSearch?"Rechercher un produit…":"Rechercher un smartphone, une tablette, une PS5, une marque..."}
+                placeholder={compactSearch?"Rechercher un produit…":"Rechercher un smartphone, une PS5, une marque…"}
                 autoComplete="off"
                 aria-label="Rechercher un produit"
               />
