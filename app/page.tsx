@@ -22,7 +22,7 @@ import {
   Tag,
   Truck,
 } from "lucide-react";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {useManagedProductPrices} from "@/lib/use-managed-product-prices";
 import StoreHeader from "@/components/StoreHeader";
 import SiteMotion from "@/components/SiteMotion";
@@ -58,6 +58,15 @@ function SpecIcon({type}:{type:string}){
 }
 
 export default function Home(){
+  type Latest={slug:string;favoriteSlug:string;brand:string;name:string;img:string;badge:string;price:string;oldPrice:string|null;specs:string[]};
+  const [latest,setLatest]=useState<Latest[]>([]);
+  useEffect(()=>{
+    let live=true;
+    fetch("/api/new-products").then(r=>r.ok?r.json():null).then(d=>{if(live&&Array.isArray(d?.products))setLatest(d.products)}).catch(()=>{});
+    return()=>{live=false};
+  },[]);
+  // New cards are added at the start of the row: keep it showing from the first one.
+  useEffect(()=>{if(latest.length&&productTrackRef.current)productTrackRef.current.scrollLeft=0;},[latest]);
   const productTrackRef=useRef<HTMLDivElement>(null);
   const managedPrices=useManagedProductPrices();
   const promotions=allCatalogProducts.filter(product=>managedPrices[product.detailSlug||product.productSlug]?.enabled!==false&&(managedPrices[product.detailSlug||product.productSlug]?.oldPrice||product.old)).slice(0,4);
@@ -133,6 +142,23 @@ export default function Home(){
         </div>
 
         <div className="exact-product-grid" ref={productTrackRef}>
+          {latest.map(p=>(
+            <article className="exact-card" key={"new-"+p.slug}>
+              <span className="exact-badge blue">{p.badge}</span>
+              <FavoriteButton className="exact-heart" slug={p.favoriteSlug} size={16} label={"Ajouter "+p.name+" aux favoris"}/>
+              <div className="exact-card-media"><ProductVisual src={p.img} alt={p.name}/></div>
+              <div className="exact-card-body">
+                <small>{p.brand}</small>
+                <h3><a href={`/products/${p.slug}`} className="product-name-link">{p.name}</a></h3>
+                <ul>{p.specs.map(label=><li key={label}><BarChart3 size={13}/><span>{label}</span></li>)}</ul>
+                <div className="home-card-price"><strong className="exact-price">{p.price}</strong>{p.oldPrice&&<del>{p.oldPrice}</del>}</div>
+                <div className="exact-card-actions">
+                  <a href={`/products/${p.slug}`}><ShoppingCart size={14}/>Voir le produit</a>
+                  <a className="compare-card-link" href={`/compare?products=${p.slug}`}><BarChart3 size={14}/>Comparer</a>
+                </div>
+              </div>
+            </article>
+          ))}
           {products.filter(p=>managedPrices[p.slug]?.enabled!==false).map((p)=>(
             <article className="exact-card" key={p.name}>
               <span className={"exact-badge "+p.tone}>{p.badge}</span>

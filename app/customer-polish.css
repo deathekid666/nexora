@@ -289,3 +289,5 @@
 }
 .exact-mainbar{position:relative;z-index:60}
 .exact-search-suggestions{background:#fff}
+
+.exact-product-grid{overflow-anchor:none}

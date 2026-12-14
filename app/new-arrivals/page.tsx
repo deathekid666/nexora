@@ -13,11 +13,18 @@ import SiteMotion from "@/components/SiteMotion";
 import FavoriteButton from "@/components/FavoriteButton";
 import { ProductVisual } from "@/components/ProductVisual";
 import { allCatalogProducts } from "@/lib/category-catalogs";
+import { listCustomProducts } from "@/lib/catalog-admin";
 
-export default function NewArrivalsPage(){
-  const products=allCatalogProducts.filter(product=>
-    (product.badge||"").toLowerCase().includes("nouveau")
-  );
+export const dynamic="force-dynamic";
+
+export default async function NewArrivalsPage(){
+  // Products you publish from the admin come first (newest first), then the catalogue products marked « Nouveau ».
+  let published:Awaited<ReturnType<typeof listCustomProducts>>=[];
+  try{published=(await listCustomProducts()).sort((a,b)=>b.createdAt.localeCompare(a.createdAt))}catch{}
+  const products=[
+    ...published,
+    ...allCatalogProducts.filter(product=>(product.badge||"").toLowerCase().includes("nouveau")),
+  ];
 
   const categories=[...new Set(products.map(product=>product.categoryTitle))];
 
