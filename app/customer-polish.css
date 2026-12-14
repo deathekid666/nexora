@@ -428,3 +428,41 @@
 .pdetail-description .pdetail-benefits article{display:grid;grid-template-columns:28px 1fr;grid-template-rows:auto auto;min-height:0;width:auto}
 .pdetail-description .pdetail-benefits article svg{grid-row:1 / 3;align-self:center}
 .pdetail-description .pdetail-benefits article b,.pdetail-description .pdetail-benefits article span{grid-column:2}
+
+/* ===== Tous les produits: readable toolbar, filters, sort ===== */
+.all-products-hero-note,.all-products-categories b{font-size:15px}
+.all-products-categories small{font-size:13px}
+.all-products-categories button{min-height:78px}
+.all-products-search input{font-size:16px}
+.all-products-search button{font-size:14px}
+.all-products-toolbar button.all-products-filter-button{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 20px;font-size:15px;font-weight:700;font-family:inherit;color:#0d1b2e;background:#fff;border:1px solid #dfe5ec;border-radius:12px;cursor:pointer}
+.all-products-toolbar button.all-products-filter-button.active{color:#fff;background:#086cff;border-color:#086cff}
+.all-products-sort{min-height:52px;font-size:15px}
+.all-products-sort span{font-size:15px}
+.all-products-sort select{font-size:15px;font-weight:700;font-family:inherit;color:#0d1b2e}
+.all-products-sort select option{font-size:16px;padding:8px 12px;background:#fff;color:#0d1b2e}
+.all-products-sidebar-head strong{font-size:17px}
+.all-products-sidebar-head button{font-size:13px}
+.all-products-filter-group>span{display:block;font-size:14px;font-weight:800;color:#0d1b2e;margin-bottom:6px}
+.all-products-filter-group label{font-size:15px;padding:7px 0;gap:10px;color:#33475b}
+.all-products-filter-group label small{font-size:13px}
+.all-products-filter-group input{width:18px;height:18px}
+.all-products-results-head{font-size:15px}
+.all-products-results-head strong{font-size:30px}
+.all-product-badge{font-size:12px}
+.all-product-price s,.all-product-price del{font-size:14px}
+.all-product-rating,.all-product-delivery{font-size:13px}
+@media(max-width:700px){
+  .all-products-toolbar button.all-products-filter-button,.all-products-sort{min-height:48px}
+}
+.all-products-hero a,.all-products-hero p{font-size:15px}
+.all-products-hero>div>span{font-size:13px}
+.all-products-hero p{font-size:16px;line-height:1.5;max-width:640px}
+.all-products-hero aside strong+span,.all-products-hero aside p,.all-products-hero aside li,.all-products-hero aside small{font-size:14px}
+.all-products-results-head small,.all-products-results-head span{font-size:15px}
+.category-toolbar .category-filter-trigger{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:700;font-family:inherit}
+.all-products-hero-inner>div:last-child strong+*,.all-products-hero-inner aside *{font-size:14px}
+.all-products-hero-inner aside strong{font-size:44px}
+.all-products-hero-inner>div:first-child>a{font-size:14px;font-weight:700}
+.all-products-hero-inner>div:first-child>span{font-size:13px}
+.all-products-hero-inner>div:first-child>p{font-size:16px;line-height:1.5}

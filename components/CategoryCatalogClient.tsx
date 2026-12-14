@@ -104,7 +104,7 @@ export default function CategoryCatalogClient({
         <div className="category-toolbar-right">
           <button
             type="button"
-            className={showFilters||activeFilterCount?"category-filter-trigger active":""}
+            className={showFilters||activeFilterCount?"category-filter-trigger active":"category-filter-trigger"}
             onClick={()=>setShowFilters(value=>!value)}
           >
             <SlidersHorizontal size={15}/> Filtres

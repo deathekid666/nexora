@@ -153,7 +153,7 @@ export default function AllProductsClient({products}:{products:AllCatalogProduct
 
           <button
             type="button"
-            className={showFilters||activeFilterCount?"all-products-filter-button active":""}
+            className={showFilters||activeFilterCount?"all-products-filter-button active":"all-products-filter-button"}
             onClick={()=>setShowFilters(value=>!value)}
           >
             <SlidersHorizontal size={15}/> Filtres
