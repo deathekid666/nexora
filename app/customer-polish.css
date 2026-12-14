@@ -386,3 +386,24 @@
  .exact-nav-cats a svg,.exact-nav-special a svg{display:none}
  .exact-nav-cats{gap:12px}.exact-nav-special{gap:12px}
 }
+
+/* ===== Category pages: readable filters, toolbar, cards ===== */
+.category-hero>div>span{font-size:13px}
+.category-sidebar-head strong{font-size:17px}
+.category-sidebar-head button{font-size:13px}
+.category-sidebar>div>span{font-size:14px;font-weight:800;color:#0d1b2e;margin-bottom:6px;display:block}
+.category-sidebar label{font-size:14px;padding:6px 0;gap:10px}
+.category-sidebar input[type=checkbox]{width:18px;height:18px}
+.category-toolbar{font-size:14px}
+.category-toolbar button,.category-toolbar select,.category-sort,.category-results-summary{font-size:14px}
+.category-badge{font-size:12px;padding:5px 10px}
+.category-price s,.category-price del,.category-price small{font-size:14px}
+.category-rating,.category-delivery,.category-compare-link{font-size:13px}
+@media(max-width:700px){
+  .category-sidebar label{font-size:15px;padding:8px 0}
+  .category-toolbar,.category-toolbar button{font-size:14px}
+}
+.category-back{font-size:14px;font-weight:700}
+.category-hero p{font-size:16px;line-height:1.5;max-width:640px}
+.category-hero aside small,.category-hero aside em,.category-hero aside span{font-size:12px}
+.category-hero aside strong+*{font-size:14px}
