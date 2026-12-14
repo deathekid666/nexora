@@ -178,8 +178,8 @@ export default function ProductDetail({view,related=[]}:{view:ProductView;relate
 
       {view.longDescription&&<section className="pdetail-description exact-shell">
         <div className="pdetail-description-copy">
-          <span>DESCRIPTION DU PRODUIT</span>
-          <h2>Tout ce qu’il faut savoir avant d’acheter.</h2>
+          <span>Description</span>
+          <h2>À propos de {view.name}</h2>
           <p>{view.longDescription}</p>
         </div>
         <div className="pdetail-benefits">
