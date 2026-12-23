@@ -201,7 +201,20 @@ export default function CartPageClient(){
                 <Trash2 size={17}/>
               </button>
             </article>
-          )) : (
+          )) : createdOrder ? (
+            <div className="cart-confirmed" role="status">
+              <span className="cart-confirmed-icon"><CheckCircle2 size={34}/></span>
+              <h2>Commande enregistrée</h2>
+              <p className="cart-confirmed-ref">Référence <b>{createdOrder}</b></p>
+              <p>Merci ! Nous vous appelons bientôt pour confirmer la livraison. Vous payez à la réception.</p>
+              <div className="cart-confirmed-actions">
+                <a className="primary" href={"/account?order="+encodeURIComponent(createdOrder)}>Suivre ma commande</a>
+                {whatsappLink&&<a className="whatsapp" href={whatsappLink} target="_blank" rel="noopener noreferrer">Confirmer aussi sur WhatsApp</a>}
+                <a className="ghost" href="/">Continuer mes achats</a>
+              </div>
+              <small>Gardez cette référence : elle vous sert à suivre votre commande.</small>
+            </div>
+          ) : (
             <div className="cart-empty">
               <ShoppingCart size={34}/>
               <h2>Votre panier est vide</h2>
@@ -211,7 +224,7 @@ export default function CartPageClient(){
           )}
         </div>
 
-        <aside className="cart-checkout">
+        {!createdOrder&&<aside className="cart-checkout">
           <div className="cart-summary">
             <span>RÉCAPITULATIF</span>
             <h2>Total de la commande</h2>
@@ -234,8 +247,6 @@ export default function CartPageClient(){
             <label>Ville <span className="required-star" aria-hidden="true">*</span><input required value={customer.city} onChange={e=>setCustomer({...customer,city:e.target.value})} placeholder="Casablanca, Rabat, Marrakech..."/></label>
             <label>Adresse de livraison <span className="required-star" aria-hidden="true">*</span><textarea required value={customer.address} onChange={e=>setCustomer({...customer,address:e.target.value})} placeholder="Quartier, rue, immeuble, appartement..."/></label>
             <label>Note <small>(optionnel)</small><textarea value={customer.note} onChange={e=>setCustomer({...customer,note:e.target.value})} placeholder="Précision sur la livraison..."/></label>
-
-            {createdOrder&&<div className="cart-order-success"><CheckCircle2 size={17}/><span><b>Commande enregistrée : {createdOrder}</b><small>Merci ! Nous vous contactons bientôt pour confirmer la livraison. Conservez cette référence pour suivre votre commande.</small><a href={"/account?order="+encodeURIComponent(createdOrder)}>Suivre ma commande</a>{whatsappLink&&<a href={whatsappLink} target="_blank" rel="noopener noreferrer">Confirmer aussi sur WhatsApp (optionnel)</a>}</span></div>}
             {error&&<div className="cart-error" role="alert">{error}</div>}
 
             <button className="cart-whatsapp" type="submit" disabled={!items.length || submitting} aria-busy={submitting}>
@@ -247,7 +258,7 @@ export default function CartPageClient(){
               <p><ShieldCheck size={16}/><span><b>Aucune carte bancaire requise</b><small>Paiement à la livraison.</small></span></p>
             </div>
           </form>
-        </aside>
+        </aside>}
       </section>
     </main>
   );
