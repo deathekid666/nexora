@@ -466,3 +466,31 @@
 .all-products-hero-inner>div:first-child>a{font-size:14px;font-weight:700}
 .all-products-hero-inner>div:first-child>span{font-size:13px}
 .all-products-hero-inner>div:first-child>p{font-size:16px;line-height:1.5}
+
+/* ===== Cart & checkout: readable sizes ===== */
+.cart-head>a{font-size:14px;font-weight:700}
+.cart-head>span{font-size:13px}
+.cart-head p{font-size:16px}
+.cart-item-copy>span{font-size:13px}
+.cart-item-copy h2{font-size:20px}
+.cart-item-copy p{font-size:15px}
+.cart-item-copy b{font-size:22px}
+.cart-qty small{font-size:13px}
+.cart-qty strong{font-size:17px;min-width:36px;text-align:center}
+.cart-qty button{width:40px;height:40px}
+.cart-summary>span,.cart-form-head>span{font-size:13px}
+.cart-summary h2,.cart-form-head h2{font-size:24px}
+.cart-summary p,.cart-summary dt,.cart-summary dd{font-size:15px}
+.cart-total span{font-size:15px}
+.cart-total strong{font-size:30px}
+.cart-cod strong,.cart-cod b{font-size:15px}
+.cart-cod span,.cart-cod small,.cart-cod p{font-size:14px}
+.cart-form-head p{font-size:14px;line-height:1.5}
+.cart-required-note,.cart-required-note small{font-size:13px}
+.cart-form label{font-size:15px}
+.cart-form label small{font-size:13px}
+.cart-form input,.cart-form textarea{font-size:16px}
+.cart-form button[type=submit]{font-size:17px;min-height:56px}
+.cart-trust b,.cart-trust strong{font-size:15px}
+.cart-trust span,.cart-trust small,.cart-trust p{font-size:14px}
+.cart-error{font-size:15px}
